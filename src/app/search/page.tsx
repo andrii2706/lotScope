@@ -293,22 +293,27 @@ export default function SearchPage() {
           )}
 
           {(result.totalPages ?? 1) > 1 && (
-            <nav aria-label={t("Сторінки")} className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <Button type="button" variant="secondary" disabled={busy || (result.page ?? 1) <= 1} onClick={() => load((result.page ?? 1) - 1)}>
-                <ChevronLeft className="size-4.5" /> {t("Назад")}
-              </Button>
-              <span className="text-sm font-medium text-muted">
-                {t("Сторінка")} {result.page ?? 1} {t("з")} {result.totalPages}
-                {result.providerTotal ? t(" · усього {v0}", { v0: result.providerTotal.toLocaleString(localeOf()) }) : ""}
-              </span>
-              <Button type="button" variant="secondary" disabled={busy || (result.page ?? 1) >= (result.totalPages ?? 1)} onClick={() => load((result.page ?? 1) + 1)}>
-                {t("Далі")} <ChevronRight className="size-4.5" />
-              </Button>
+            <nav aria-label={t("Сторінки")} className="mt-5 flex justify-center">
+              <div className="d-join overflow-hidden rounded-xl border border-line2">
+                <button type="button" className="d-join-item d-btn h-10 border-line2 bg-surface text-ink disabled:opacity-40" aria-label={t("Назад")} disabled={busy || (result.page ?? 1) <= 1} onClick={() => load((result.page ?? 1) - 1)}>
+                  <ChevronLeft className="size-4.5" />
+                  <span className="hidden sm:inline">{t("Назад")}</span>
+                </button>
+                <span className="d-join-item flex h-10 items-center border border-line2 bg-surface px-4 text-sm font-medium text-muted">
+                  {result.page ?? 1} {t("з")} {result.totalPages}
+                  <span className="hidden sm:inline">
+                    {result.providerTotal ? t(" · усього {v0}", { v0: result.providerTotal.toLocaleString(localeOf()) }) : ""}
+                  </span>
+                </span>
+                <button type="button" className="d-join-item d-btn h-10 border-line2 bg-surface text-ink disabled:opacity-40" aria-label={t("Далі")} disabled={busy || (result.page ?? 1) >= (result.totalPages ?? 1)} onClick={() => load((result.page ?? 1) + 1)}>
+                  <span className="hidden sm:inline">{t("Далі")}</span>
+                  <ChevronRight className="size-4.5" />
+                </button>
+              </div>
             </nav>
           )}
-        </>
+                  </>
       )}
-
       {!result && !error && (
         <p className="mt-6 text-sm text-muted">
           {t("Почніть з марки. Решта фільтрів за бажанням: що менше обмежень, то більше лотів.")}
