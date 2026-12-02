@@ -1,5 +1,9 @@
 @import "tailwindcss";
-
+@plugin "daisyui" {
+  themes: false;
+  include: button, join;
+  prefix: "d-";
+}
 :root {
   --accent: #2b59ff;
   --accent-ink: #ffffff;
