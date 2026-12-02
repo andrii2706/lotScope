@@ -292,23 +292,50 @@ export default function SearchPage() {
             </section>
           )}
 
-          {(result.totalPages ?? 1) > 1 && (
-            <nav aria-label={t("Сторінки")} className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <Button type="button" variant="secondary" disabled={busy || (result.page ?? 1) <= 1} onClick={() => load((result.page ?? 1) - 1)}>
-                <ChevronLeft className="size-4.5" /> {t("Назад")}
-              </Button>
-              <span className="text-sm font-medium text-muted">
-                {t("Сторінка")} {result.page ?? 1} {t("з")} {result.totalPages}
-                {result.providerTotal ? t(" · усього {v0}", { v0: result.providerTotal.toLocaleString(localeOf()) }) : ""}
-              </span>
-              <Button type="button" variant="secondary" disabled={busy || (result.page ?? 1) >= (result.totalPages ?? 1)} onClick={() => load((result.page ?? 1) + 1)}>
-                {t("Далі")} <ChevronRight className="size-4.5" />
-              </Button>
-            </nav>
-          )}
-        </>
-      )}
+{(result.totalPages ?? 1) > 1 && (
+  <nav
+    aria-label={t("Сторінки")}
+    className="mt-5 flex items-center justify-center gap-2 sm:gap-3"
+  >
+    <Button
+      type="button"
+      variant="secondary"
+      className="shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+      aria-label={t("Назад")}
+      disabled={busy || (result.page ?? 1) <= 1}
+      onClick={() => load((result.page ?? 1) - 1)}
+    >
+      <ChevronLeft className="size-4.5" />
+      <span className="hidden sm:inline">{t("Назад")}</span>
+    </Button>
 
+    <span className="text-center text-sm font-medium text-muted">
+      <span className="hidden sm:inline">{t("Сторінка")} </span>
+      {result.page ?? 1} {t("з")} {result.totalPages}
+      <span className="hidden sm:inline">
+        {result.providerTotal
+          ? t(" · усього {v0}", {
+              v0: result.providerTotal.toLocaleString(localeOf()),
+            })
+          : ""}
+      </span>
+    </span>
+
+    <Button
+      type="button"
+      variant="secondary"
+      className="shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+      aria-label={t("Далі")}
+      disabled={busy || (result.page ?? 1) >= (result.totalPages ?? 1)}
+      onClick={() => load((result.page ?? 1) + 1)}
+    >
+      <span className="hidden sm:inline">{t("Далі")}</span>
+      <ChevronRight className="size-4.5" />
+    </Button>
+  </nav>
+          )}
+                  </>
+      )}
       {!result && !error && (
         <p className="mt-6 text-sm text-muted">
           {t("Почніть з марки. Решта фільтрів за бажанням: що менше обмежень, то більше лотів.")}
