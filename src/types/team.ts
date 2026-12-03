@@ -1,5 +1,7 @@
+import type { Goals } from "./prefs";
 import type { AuditEntry } from "./admin";
 import type { Role } from "./auth";
+import type { ClientStatus } from "./clients";
 
 export type InviteRole = "lead" | "manager" | "expert";
 
@@ -29,24 +31,45 @@ export interface TeamData {
   teamId: string | null;
 }
 
-export interface ActivityMember {
+export type MetricKey = "analyses" | "saved" | "pdfs" | "unlocks" | "logins" | "clientsNew" | "contacts" | "bought";
+
+export type PeriodPreset = "7d" | "30d" | "90d" | "12m";
+
+export type StatsBucket = "day" | "week" | "month";
+
+export interface MemberStats {
   id: string;
   name: string;
   email: string;
   role: Role;
   active: boolean;
-  last_seen: string | null;
-  last_login: string | null;
-  analyses: string;
-  unlocks: string;
-  saved: string;
-  pdfs: string;
-  logins: string;
+  teamId: string | null;
+  teamName: string | null;
+  lastSeen: string | null;
+  lastLogin: string | null;
+  cur: Record<MetricKey, number>;
+  prev: Record<MetricKey, number>;
+  overdue: number;
+  stale: number;
+  openClients: number;
+  avgDaysToBuy: number | null;
+}
+
+export interface StatsPoint {
+  bucket: string;
+  values: Record<MetricKey, number>;
 }
 
 export interface ActivityData {
-  members: ActivityMember[];
+  scope: "company" | "team" | "self";
+  period: { preset: PeriodPreset; from: string; to: string; prevFrom: string; bucket: StatsBucket };
+  members: MemberStats[];
+  series: StatsPoint[];
+  funnel: Record<ClientStatus, number>;
+  teams: TeamRef[];
   log: (AuditEntry & { user_id: string | null })[];
+  goals: Record<string, { goals: Goals; custom: boolean; done: Goals }>;
+  canEditGoals: boolean;
 }
 
 export interface PendingInvite {

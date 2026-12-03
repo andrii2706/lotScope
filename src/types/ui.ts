@@ -15,11 +15,20 @@ export interface ConfirmOptions {
   tone?: ConfirmTone;
 }
 
+export type NavGroup = "work" | "analytics" | "manage";
+
 export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
   permission: Permission;
+  group: NavGroup;
+}
+
+export interface NavBadge {
+  count: number;
+  tone: "bad" | "info";
+  label: string;
 }
 
 export interface AuthField {

@@ -20,6 +20,7 @@ export const DEMO_ANALYSIS: Analysis = {
       costMinUsd: 350,
       costMaxUsd: 650,
       note: "Метал розірваний, рихтувати недоцільно. Б/у дверка з фарбуванням у колір.",
+      photos: [1],
     },
     {
       part: "Накладка порога",
@@ -29,6 +30,7 @@ export const DEMO_ANALYSIS: Analysis = {
       costMinUsd: 80,
       costMaxUsd: 180,
       note: "Схоже, зачеплена в зоні удару.",
+      photos: [1],
     },
     {
       part: "Поріг",

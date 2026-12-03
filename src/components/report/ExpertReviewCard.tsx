@@ -176,7 +176,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
           <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
             <Field label={t("Експерт")} required>
               <input
-                className="control"
+                className="input w-full"
                 placeholder={t("Ім'я, спеціалізація")}
                 value={draft.expert}
                 onChange={(e) => set("expert", e.target.value)}
@@ -278,7 +278,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
                             placeholder={t("до")}
                           />
                           <input
-                            className="control"
+                            className="input w-full"
                             aria-label={t("Що не так з оцінкою: {v0}", { v0: p.part })}
                             placeholder={t("Що не так: дія, ціна, деталь")}
                             value={r.note}
@@ -296,7 +296,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
           <div className="grid gap-4 md:grid-cols-2">
             <Field label={t("Що ШІ пропустив")}>
               <textarea
-                className="control min-h-24"
+                className="textarea w-full min-h-24"
                 placeholder={t("Деталі чи ризики, яких немає у звіті")}
                 value={draft.missedParts}
                 onChange={(e) => set("missedParts", e.target.value)}
@@ -304,7 +304,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
             </Field>
             <Field label={t("Коментар експерта")}>
               <textarea
-                className="control min-h-24"
+                className="textarea w-full min-h-24"
                 placeholder={t("Як би ви оцінили цей лот і чому")}
                 value={draft.comment}
                 onChange={(e) => set("comment", e.target.value)}
@@ -319,7 +319,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
                 hint={t("Одне загальне правило, яке допоможе на інших лотах. Наприклад: «Якщо удар у низ задньої дверки з розривом металу, закладай ремонт порога».")}
               >
                 <textarea
-                  className="control min-h-20"
+                  className="textarea w-full min-h-20"
                   value={draft.lesson}
                   onChange={(e) => set("lesson", e.target.value)}
                 />

@@ -146,7 +146,7 @@ export function EditField({
       <input
         type="number"
         min={0}
-        className="control"
+        className="input w-full"
         value={value}
         onChange={(e) => {
           const v = Number(e.target.value);

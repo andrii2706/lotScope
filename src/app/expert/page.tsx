@@ -116,7 +116,7 @@ export default function ExpertPage() {
       {adding && (
         <section className="card mt-5 p-5 sm:p-6">
           <Field label={t("Новий урок")} hint={t("Одне загальне правило з причиною. Модель застосує його, коли ситуація збігається.")}>
-            <textarea className="control min-h-24" value={rule} onChange={(e) => setRule(e.target.value)} />
+            <textarea className="textarea w-full min-h-24" value={rule} onChange={(e) => setRule(e.target.value)} />
           </Field>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-sm font-bold">

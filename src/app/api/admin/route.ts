@@ -6,6 +6,7 @@ import { fail, readJson, text } from "@/lib/server/http";
 import { requireSuperadmin } from "@/lib/server/superadmin";
 import { route } from "@/lib/server/route";
 import { PL_DEFAULTS } from "@/lib/shared/defaults";
+import { seedDemoCompany } from "@/lib/server/demoSeed";
 
 async function handleGET(request: Request) {
   const admin = await requireSuperadmin();
@@ -43,6 +44,11 @@ async function handlePOST(request: Request) {
   const labelOf = async (id: string) => (await query<{ name: string }>("select name from companies where id = $1", [id]))[0]?.name ?? id;
 
   switch (body?.action) {
+    case "createDemo": {
+      const res = await seedDemoCompany(body.market === "pl" ? "pl" : "ua");
+      await audit(admin, "demo_seed", res.companyName, "", res.companyId);
+      return Response.json(res);
+    }
     case "createCompany": {
       const name = text(body.name, 120);
       if (!name) return fail(400, "Вкажіть назву компанії.");

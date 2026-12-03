@@ -65,26 +65,26 @@ export function ConfirmHost() {
   const danger = req.tone === "danger";
 
   return (
-    <div className="no-print fixed inset-0 z-[60] grid place-items-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={() => close(false)}>
+    <div className="no-print modal modal-open z-[60] backdrop-blur-sm" onMouseDown={() => close(false)}>
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby={req.message ? "confirm-message" : undefined}
         onMouseDown={(e) => e.stopPropagation()}
-        className="card rise relative w-full max-w-md p-6"
+        className="modal-box rise relative max-w-md border border-base-300 p-6"
       >
         <button
           type="button"
           aria-label={t("Закрити")}
           onClick={() => close(false)}
-          className="absolute right-3 top-3 grid size-9 place-items-center rounded-full text-muted transition hover:bg-panel2 hover:text-ink"
+          className="btn btn-circle btn-ghost btn-sm absolute right-3 top-3"
         >
           <X className="size-4.5" />
         </button>
         <div className="flex gap-4">
           {danger && (
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-bad-bg text-bad">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-error/10 text-error">
               <TriangleAlert className="size-5" />
             </span>
           )}
@@ -99,12 +99,12 @@ export function ConfirmHost() {
             )}
           </div>
         </div>
-        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div className="modal-action mt-6 flex-col-reverse gap-2 sm:flex-row">
           <button
             ref={cancelRef}
             type="button"
             onClick={() => close(false)}
-            className="inline-flex h-11 items-center justify-center rounded-xl border border-line2 bg-surface px-5 text-sm font-bold transition hover:bg-panel2"
+            className="btn h-11 border-base-300 bg-base-100 font-semibold hover:bg-base-200"
           >
             {req.cancelLabel ?? t("Скасувати")}
           </button>
@@ -112,9 +112,7 @@ export function ConfirmHost() {
             ref={confirmRef}
             type="button"
             onClick={() => close(true)}
-            className={`inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold transition hover:brightness-110 ${
-              danger ? "bg-bad text-on-ink" : "bg-accent text-accent-ink"
-            }`}
+            className={`btn h-11 font-semibold ${danger ? "btn-error" : "btn-primary"}`}
           >
             {req.confirmLabel ?? t("Підтвердити")}
           </button>

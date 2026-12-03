@@ -1,11 +1,12 @@
 import { ProviderError, auctionConfigured, callProvider } from "@/lib/server/provider";
 import { priceStats, salePricesFrom } from "@/lib/shared/auction";
-import { activeFrom, auctionSearchLinks, filterLots, listFrom, paginationOf, sampleKeys } from "@/lib/shared/search";
+import { HEAVY_DAMAGES, TITLE_GROUPS, activeFrom, auctionSearchLinks, filterLots, listFrom, paginationOf, sampleKeys, sortLots } from "@/lib/shared/search";
 import { AUCTIONS, SEARCHABLE, regionOf } from "@/lib/shared/auctions";
 import { requireUser } from "@/lib/server/auth";
 import { fail } from "@/lib/server/http";
 import { route } from "@/lib/server/route";
-import type { SearchFilters, SearchResponse } from "@/types/auction";
+import type { DriveType, SearchFilters, SearchResponse, TitleGroup } from "@/types/auction";
+import type { FuelType } from "@/types/report";
 import { langOf, withLang } from "@/lib/shared/i18n";
 
 export const maxDuration = 60;
@@ -34,6 +35,17 @@ function sanitize(raw: Partial<SearchFilters> | undefined): SearchFilters {
     excludeFlood: raw?.excludeFlood !== false,
     excludeDeployed: raw?.excludeDeployed === true,
     runDriveOnly: raw?.runDriveOnly === true,
+    minMiles: int(raw?.minMiles, 0, 1_000_000),
+    excludeDamages: Array.isArray(raw?.excludeDamages) ? raw.excludeDamages.filter((d): d is string => HEAVY_DAMAGES.includes(d as string)).slice(0, 10) : [],
+    titles: Array.isArray(raw?.titles) ? raw.titles.filter((x): x is TitleGroup => TITLE_GROUPS.includes(x as TitleGroup)) : [],
+    withinDays: [1, 3, 7, 14].includes(raw?.withinDays as number) ? (raw?.withinDays as number) : 0,
+    location: text(raw?.location, 40),
+    buyNowOnly: raw?.buyNowOnly === true,
+    fuels: Array.isArray(raw?.fuels) ? raw.fuels.filter((x): x is FuelType => ["petrol", "diesel", "hybrid", "electric"].includes(x as string)) : [],
+    drives: Array.isArray(raw?.drives) ? raw.drives.filter((x): x is DriveType => ["fwd", "rwd", "awd"].includes(x as string)) : [],
+    transmission: raw?.transmission === "auto" || raw?.transmission === "manual" ? raw.transmission : "",
+    keysOnly: raw?.keysOnly === true,
+    sort: raw?.sort === "bid" || raw?.sort === "year" || raw?.sort === "miles" ? raw.sort : "date",
   };
 }
 
@@ -85,7 +97,7 @@ async function handlePOST(request: Request) {
 
     const received = listFrom(raw).length;
     const pagination = paginationOf(raw);
-    const lots = filterLots(activeFrom(raw), filters, looseModel);
+    const lots = sortLots(filterLots(activeFrom(raw), filters, looseModel), filters.sort);
     if (received > 0 && lots.length === 0) console.error("Provider: lots received but filtered out or unmapped; keys:", sampleKeys(raw));
     const comparables = priceStats(salePricesFrom(sold, comparableAuctions));
     return Response.json({

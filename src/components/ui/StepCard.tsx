@@ -27,9 +27,7 @@ export function StepCard({
       <header className="mb-5 flex items-start gap-3.5">
         <span
           aria-hidden
-          className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold transition-colors ${
-            done ? "bg-good text-on-ink" : "bg-panel2 text-ink ring-1 ring-line"
-          }`}
+          className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold transition-colors ${done ? "bg-success text-success-content" : "bg-base-200 ring-1 ring-base-300"}`}
         >
           {done ? <Check className="size-4.5" strokeWidth={3} /> : step}
         </span>
@@ -39,13 +37,7 @@ export function StepCard({
         </div>
         {badge && (
           <span
-            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${
-              done
-                ? "bg-good-bg text-good"
-                : badge === "required"
-                  ? "bg-panel2 text-ink ring-1 ring-line2"
-                  : "bg-panel2 text-muted"
-            }`}
+            className={`badge badge-sm shrink-0 font-medium ${done ? "badge-soft badge-success" : badge === "required" ? "badge-outline border-base-300" : "badge-ghost text-muted"}`}
           >
             {done ? t("Готово") : badgeText[badge]}
           </span>

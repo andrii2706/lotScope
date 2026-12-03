@@ -126,7 +126,7 @@ export default function CompanyPage() {
             </label>
             <label className="min-w-60 flex-1">
               <span className="mb-1.5 block text-[13px] font-medium text-ink">{t("Пошта")}</span>
-              <input className="control" type="email" autoComplete="off" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
+              <input className="input w-full" type="email" autoComplete="off" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
             </label>
             <Button
               onClick={() => {

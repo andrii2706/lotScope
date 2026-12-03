@@ -1,6 +1,6 @@
-import { extractPhotos, isSoldStatus, newestHistory, priceStats, salePricesFrom } from "./auction.ts";
+import { extractPhotos, fuel, isSoldStatus, newestHistory, priceStats, salePricesFrom } from "./auction.ts";
 import { AUCTIONS, auctionFromProvider, auctionLotUrl } from "./auctions.ts";
-import type { ActiveLot, SearchFilters, AuctionName, PriceStats } from "@/types/auction";
+import type { ActiveLot, DriveType, GearType, LotSort, SearchFilters, AuctionName, PriceStats, TitleGroup } from "@/types/auction";
 import { t } from "./i18n.ts";
 
 export const DAMAGE_FILTERS = [
@@ -14,6 +14,46 @@ export const DAMAGE_FILTERS = [
   "Mechanical",
   "Undercarriage",
 ];
+
+export const HEAVY_DAMAGES = ["Burn", "Rollover", "Biohazard", "Vandalism", "Mechanical", "Undercarriage", "Frame Damage", "Stripped"];
+
+export const TITLE_GROUPS: TitleGroup[] = ["clean", "salvage", "rebuilt", "parts"];
+
+export function titleGroup(raw: string): TitleGroup | "" {
+  const s = raw.toLowerCase();
+  if (!s.trim()) return "";
+  if (/part|destruct|junk|scrap|non-repairable|nonrepairable|dismantl|crush/.test(s)) return "parts";
+  if (/rebuil|reconstruct|restored|salvage rebuild/.test(s)) return "rebuilt";
+  if (/salvage|certificate of title - salvage|insurance|total loss|flood|lemon|bill of sale/.test(s)) return "salvage";
+  if (/clean|clear|regular|original|^title$/.test(s)) return "clean";
+  return "";
+}
+
+export function driveOf(v: unknown): DriveType | "" {
+  const s = text(v).toLowerCase();
+  if (!s) return "";
+  if (/all|4x4|4wd|awd|four/.test(s)) return "awd";
+  if (/rear|rwd/.test(s)) return "rwd";
+  if (/front|fwd/.test(s)) return "fwd";
+  return "";
+}
+
+export function gearOf(v: unknown): GearType | "" {
+  const s = text(v).toLowerCase();
+  if (!s) return "";
+  if (/manual|mt\b|stick/.test(s)) return "manual";
+  if (/auto|cvt|at\b|dct|dsg/.test(s)) return "auto";
+  return "";
+}
+
+export function keysOf(v: unknown): boolean | null {
+  if (typeof v === "boolean") return v;
+  const s = text(v).toLowerCase();
+  if (!s) return null;
+  if (/^(yes|true|present|1|y)$/.test(s) || s.includes("keys present")) return true;
+  if (/^(no|false|missing|0|n)$/.test(s) || s.includes("no key")) return false;
+  return null;
+}
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -76,6 +116,10 @@ export function mapActiveLot(input: unknown): ActiveLot | null {
     auctionDate: text(both(["auction_date", "sale_date", "date"])),
     currentBidUsd: Math.round(num(both(["current_bid", "bid"]))),
     buyNowUsd: Math.round(num(both(["buy_now_price", "buy_now", "buy_it_now"]))),
+    fuel: fuel(both(["fuel", "fuel_type"])) ?? "",
+    drive: driveOf(both(["drive", "drive_type", "drive_line", "drivetrain", "drive_line_type"])),
+    transmission: gearOf(both(["transmission", "transmission_type", "gearbox"])),
+    keys: keysOf(both(["keys", "key", "has_keys", "keys_available"])),
     photo,
     url: lotUrl(auction, lotNumber),
   };
@@ -106,22 +150,56 @@ export function paginationOf(raw: unknown): { page: number; totalPages: number; 
   };
 }
 
-export function filterLots(lots: ActiveLot[], f: SearchFilters, matchModel = false): ActiveLot[] {
+export function filterLots(lots: ActiveLot[], f: SearchFilters, matchModel = false, now = Date.now()): ActiveLot[] {
   const damages = f.damages.map((d) => d.toLowerCase());
+  const heavy = (f.excludeDamages ?? []).map((d) => d.toLowerCase());
+  const place = (f.location ?? "").trim().toLowerCase();
+  const titles = f.titles ?? [];
+  const fuels = f.fuels ?? [];
+  const drives = f.drives ?? [];
   return lots.filter((l) => {
     if (matchModel && f.model && !modelMatches(l.model, f.model)) return false;
     if (f.auction !== "all" && l.auction !== f.auction) return false;
     if (f.yearFrom && l.year && l.year < f.yearFrom) return false;
     if (f.yearTo && l.year && l.year > f.yearTo) return false;
     if (f.maxMiles && l.odometer > f.maxMiles) return false;
+    if (f.minMiles && l.odometer && l.odometer < f.minMiles) return false;
     if (f.maxBidUsd && l.currentBidUsd > f.maxBidUsd) return false;
     const damage = `${l.primaryDamage} ${l.secondaryDamage}`.toLowerCase();
     if (damages.length && !damages.some((d) => damage.includes(d))) return false;
     if (f.excludeFlood && /water|flood/.test(damage)) return false;
     if (f.excludeDeployed && /deployed/i.test(l.airbags) && !/not|intact/i.test(l.airbags)) return false;
     if (f.runDriveOnly && !/run/i.test(l.runStatus)) return false;
+    if (heavy.length && heavy.some((d) => damage.includes(d))) return false;
+    if (titles.length) {
+      const group = titleGroup(l.titleType);
+      if (!group || !titles.includes(group)) return false;
+    }
+    if (f.withinDays) {
+      const at = Date.parse(l.auctionDate);
+      if (!Number.isFinite(at) || at > now + f.withinDays * 86_400_000) return false;
+    }
+    if (place && !l.location.toLowerCase().includes(place)) return false;
+    if (f.buyNowOnly && !(l.buyNowUsd > 0)) return false;
+    if (fuels.length && l.fuel && !fuels.includes(l.fuel)) return false;
+    if (drives.length && l.drive && !drives.includes(l.drive)) return false;
+    if (f.transmission && l.transmission && l.transmission !== f.transmission) return false;
+    if (f.keysOnly && l.keys === false) return false;
     return true;
   });
+}
+
+export function sortLots(lots: ActiveLot[], sort: LotSort): ActiveLot[] {
+  const list = [...lots];
+  const date = (l: ActiveLot) => Date.parse(l.auctionDate) || Infinity;
+  if (sort === "bid") return list.sort((a, b) => (a.currentBidUsd || Infinity) - (b.currentBidUsd || Infinity) || date(a) - date(b));
+  if (sort === "year") return list.sort((a, b) => b.year - a.year || date(a) - date(b));
+  if (sort === "miles") return list.sort((a, b) => (a.odometer || Infinity) - (b.odometer || Infinity) || date(a) - date(b));
+  return list.sort((a, b) => date(a) - date(b));
+}
+
+export function extraFilterCount(f: SearchFilters): number {
+  return [f.minMiles > 0, f.titles.length > 0, f.withinDays > 0, Boolean(f.location.trim()), f.buyNowOnly, f.fuels.length > 0, f.drives.length > 0, Boolean(f.transmission), f.keysOnly, f.excludeDamages.length > 0].filter(Boolean).length;
 }
 
 export function listFrom(raw: unknown): unknown[] {

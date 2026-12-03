@@ -114,7 +114,7 @@ export function LotFinder({
 
       <form onSubmit={search} noValidate className="flex flex-col gap-2.5 sm:flex-row">
         <input
-          className="control flex-1"
+          className="input w-full flex-1"
           placeholder={t("https://www.copart.com/lot/… або WBA8Z9C5…")}
           aria-label={t("Посилання, номер лота або VIN")}
           value={query}

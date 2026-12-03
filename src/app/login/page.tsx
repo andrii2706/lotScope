@@ -6,7 +6,7 @@ import { Notice } from "@/components/ui";
 import { useEffect, useState } from "react";
 import { useMe } from "@/lib/client/me";
 import { GOOGLE_ERRORS } from "@/config/auth";
-import { safeNext } from "@/lib/client/navigation";
+import { afterLogin, safeNext } from "@/lib/client/navigation";
 import { t } from "@/lib/shared/i18n";
 
 export default function LoginPage() {
@@ -66,7 +66,7 @@ export default function LoginPage() {
           { name: "password", label: t("Пароль"), type: "password", autoComplete: "current-password" },
         ]}
         social={<GoogleButton next={safeNext()} label={t("Увійти через Google")} />}
-        onDone={() => goTo(safeNext())}
+        onDone={() => goTo(afterLogin())}
         footer={
           <>
             <AuthLink href="/forgot-password">{t("Забули пароль?")}</AuthLink>

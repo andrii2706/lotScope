@@ -1,6 +1,6 @@
 "use client";
 
-import { ImagePlus, LoaderCircle, X } from "lucide-react";
+import { Camera, ImagePlus, LoaderCircle, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Lightbox } from "@/components/ui/Lightbox";
 import { MAX_PHOTOS } from "@/lib/shared/defaults";
@@ -21,6 +21,7 @@ export function PhotoUploader({
   disabled?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -111,6 +112,27 @@ export function PhotoUploader({
           e.target.value = "";
         }}
       />
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={(e) => {
+          if (e.target.files) void add(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {!full && (
+        <button
+          type="button"
+          disabled={disabled || busy}
+          onClick={() => cameraRef.current?.click()}
+          className="mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line2 bg-surface text-sm font-semibold transition hover:bg-panel2 disabled:opacity-60 sm:hidden"
+        >
+          <Camera className="size-4" /> {t("Зняти на камеру")}
+        </button>
+      )}
 
       {error && <p className="mt-2 text-sm font-semibold text-bad">{error}</p>}
 
