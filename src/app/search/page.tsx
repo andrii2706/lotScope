@@ -3,14 +3,15 @@
 import { AUCTIONS, SEARCHABLE } from "@/lib/shared/auctions";
 import { Combobox } from "@/components/ui/Combobox";
 import { MAKES, modelsFor } from "@/lib/shared/cars";
-import { ArrowRight, CarFront, ChevronLeft, ChevronRight, ExternalLink, LoaderCircle, Search, X } from "lucide-react";
+import { ArrowRight, CarFront, ChevronLeft, ChevronRight, ExternalLink, LoaderCircle, Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Button, Field, Notice, NumberInput, OutLink, PageHeader, Select } from "@/components/ui";
 import { usd } from "@/lib/shared/calc";
-import { DAMAGE_FILTERS } from "@/lib/shared/search";
+import { DAMAGE_FILTERS, extraFilterCount, sortLots } from "@/lib/shared/search";
+import { MoreFilters } from "@/components/search/MoreFilters";
 import { userMessage, responseMessage } from "@/lib/shared/errors";
-import type { SearchFilters, SearchResponse } from "@/types/auction";
+import type { LotSort, SearchFilters, SearchResponse } from "@/types/auction";
 import { DEFAULT_SEARCH_FILTERS } from "@/config/search";
 import { auctionTime, analyzeHref } from "@/lib/shared/lots";
 import { RunBadge } from "@/components/search/RunBadge";
@@ -41,6 +42,7 @@ export default function SearchPage() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [searchedAt, setSearchedAt] = useState(0);
+  const [more, setMore] = useState(false);
   const last = useRef<{ filters: SearchFilters; loose: boolean }>({ filters: DEFAULT_SEARCH_FILTERS, loose: false });
 
   const set = <K extends keyof SearchFilters>(key: K, value: SearchFilters[K]) =>
@@ -78,7 +80,8 @@ export default function SearchPage() {
     }
   }
 
-  const lots = result?.lots ?? [];
+  const lots = sortLots(result?.lots ?? [], filters.sort);
+  const extra = extraFilterCount(filters);
   const today = lots.filter((l) => {
     const t = Date.parse(l.auctionDate);
     return Number.isFinite(t) && t - searchedAt < 24 * 3600_000 && t >= searchedAt - 6 * 3600_000;
@@ -137,9 +140,7 @@ export default function SearchPage() {
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggleDamage(d)}
-                    className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[13px] font-medium transition ${
-                      on ? "bg-accent text-accent-ink" : "border border-dashed border-line2 text-muted hover:text-ink"
-                    }`}
+                    className={`btn btn-sm gap-1 rounded-full ${on ? "btn-primary" : "border-dashed border-base-300 bg-base-100 font-medium text-muted"}`}
                   >
                     {d}
                     {on && <X className="size-3.5" />}
@@ -152,22 +153,31 @@ export default function SearchPage() {
 
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
           <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" className="size-4.5 accent-[var(--accent)]" checked={filters.excludeFlood} onChange={(e) => set("excludeFlood", e.target.checked)} />
+            <input type="checkbox" className="checkbox checkbox-sm checkbox-primary" checked={filters.excludeFlood} onChange={(e) => set("excludeFlood", e.target.checked)} />
             {t("Без Water/Flood")}
           </label>
           <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" className="size-4.5 accent-[var(--accent)]" checked={filters.excludeDeployed} onChange={(e) => set("excludeDeployed", e.target.checked)} />
+            <input type="checkbox" className="checkbox checkbox-sm checkbox-primary" checked={filters.excludeDeployed} onChange={(e) => set("excludeDeployed", e.target.checked)} />
             {t("Без спрацьованих подушок")}
           </label>
           <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" className="size-4.5 accent-[var(--accent)]" checked={filters.runDriveOnly} onChange={(e) => set("runDriveOnly", e.target.checked)} />
+            <input type="checkbox" className="checkbox checkbox-sm checkbox-primary" checked={filters.runDriveOnly} onChange={(e) => set("runDriveOnly", e.target.checked)} />
             {t("Лише Run & Drive")}
           </label>
+          <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} aria-controls="more-filters" className="btn btn-ghost btn-sm gap-1.5 text-accent-text">
+            <SlidersHorizontal className="size-4" /> {more ? t("Менше фільтрів") : t("Більше фільтрів")}
+            {extra > 0 && <span className="badge badge-primary badge-sm">{extra}</span>}
+          </button>
           <Button type="submit" className="ml-auto w-full sm:w-auto" disabled={busy || !filters.make.trim()}>
             {busy ? <LoaderCircle className="size-4.5 animate-spin" /> : <Search className="size-4.5" />}
             {busy ? t("Шукаю…") : t("Шукати лоти")}
           </Button>
         </div>
+        {more && (
+          <div id="more-filters">
+            <MoreFilters filters={filters} set={set} />
+          </div>
+        )}
       </form>
 
       {error && (
@@ -228,7 +238,27 @@ export default function SearchPage() {
           )}
 
           {lots.length > 0 && (
-            <section className="card mt-5 overflow-hidden">
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+              <span className="text-sm text-muted">{t("Сортувати")}</span>
+              <div className="w-56">
+                <Select<LotSort>
+                  value={filters.sort}
+                  onChange={(v) => set("sort", v)}
+                  size="sm"
+                  label={t("Сортувати")}
+                  options={[
+                    { value: "date", label: t("Спершу найближчі торги") },
+                    { value: "bid", label: t("Спершу дешевші") },
+                    { value: "year", label: t("Спершу новіші") },
+                    { value: "miles", label: t("Спершу з меншим пробігом") },
+                  ]}
+                />
+              </div>
+            </div>
+          )}
+
+          {lots.length > 0 && (
+            <section className="card mt-3 overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-sm">
                   <thead>
@@ -285,6 +315,8 @@ export default function SearchPage() {
                                 </span>
                               ))}
                               <RunBadge status={lot.runStatus} />
+                              {lot.buyNowUsd > 0 && <span className="badge badge-soft badge-success badge-sm font-semibold">{t("Купити зараз")} {usd(lot.buyNowUsd)}</span>}
+                              {lot.keys === false && <span className="badge badge-soft badge-warning badge-sm">{t("без ключів")}</span>}
                             </div>
                           </td>
                           <td className="px-3 py-3">

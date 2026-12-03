@@ -2,15 +2,16 @@ import { requireUser } from "@/lib/server/auth";
 import { query } from "@/lib/server/db";
 import { text } from "@/lib/server/http";
 import { route } from "@/lib/server/route";
-import { OPEN_STATUSES, STALE_DAYS } from "@/lib/shared/clients";
+import { INTERACTION_SQL, OPEN_STATUSES, STALE_DAYS } from "@/lib/shared/clients";
 import { isLostReason } from "@/lib/shared/outcome";
 import { isPeriod, periodRange } from "@/lib/shared/stats";
 import { salesMembers } from "@/lib/shared/sales";
+import { sourceRows } from "@/lib/shared/sources";
 import type { Role } from "@/types/auth";
 import type { DealRow, LostRow, SalesData } from "@/types/sales";
 import type { TeamRef } from "@/types/team";
 
-const CONTACT = "('call', 'telegram', 'viber', 'whatsapp', 'email', 'meeting')";
+const CONTACT = INTERACTION_SQL;
 const DEAL_AT = "coalesce((c.outcome->>'at')::timestamptz, (select min(e.happened_at) from client_events e where e.client_id = c.id and e.kind = 'status' and e.body = 'bought'), c.status_at)";
 const LOST_AT = "coalesce((c.outcome->>'at')::timestamptz, c.status_at)";
 
@@ -113,6 +114,12 @@ async function handleGET(request: Request) {
     dealRows,
     lostRows,
   );
+  const fresh = await query<{ source: string; status: string; price: string | null }>(
+    `select c.source, c.status, c.outcome->>'priceUsd' as price from clients c
+      where c.company_id = $1 and c.owner_id = any($2) and c.created_at >= $3 and c.created_at < $4`,
+    span,
+  );
+  const sources = sourceRows(fresh.map((r) => ({ source: r.source, status: r.status, priceUsd: Number(r.price) || 0 })));
   const teams = scope === "company" ? await query<TeamRef>("select id, name from teams where company_id = $1 order by name", [user.companyId]) : [];
 
   const data: SalesData = {
@@ -123,6 +130,7 @@ async function handleGET(request: Request) {
     lost: lostRows.map(({ ownerId: _o, ...r }) => (void _o, r)),
     teams,
     people: people.map((p) => ({ id: p.id, name: p.name })),
+    sources,
   };
   return Response.json(data);
 }

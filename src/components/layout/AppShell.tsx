@@ -8,6 +8,8 @@ import { ConfirmHost } from "@/components/ui/ConfirmDialog";
 import { ToastHost } from "@/components/ui/Toast";
 import { QuickContactHost } from "@/components/clients/QuickContact";
 import { OutcomeHost } from "@/components/clients/OutcomeDialog";
+import { ClientFormHost } from "@/components/clients/ClientFormDialog";
+import { MessageHost } from "@/components/clients/MessageComposer";
 import { useJobWatcher } from "@/lib/client/jobs";
 import { useDue } from "@/lib/client/due";
 import { usePwaBoot } from "@/lib/client/pwa";
@@ -149,6 +151,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <ToastHost />
       {user && allows(user.role, "clients") && <QuickContactHost />}
       {user && allows(user.role, "clients") && <OutcomeHost />}
+      {user && allows(user.role, "clients") && <ClientFormHost />}
+      {user && allows(user.role, "clients") && <MessageHost />}
       {user && <CommandPalette nav={nav} canClients={allows(user.role, "clients")} />}
       {bottomNav && user && <BottomNav nav={nav} pathname={pathname} badges={badges} user={user} onMenu={() => setMenuOpen(true)} />}
     </div>

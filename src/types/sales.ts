@@ -1,4 +1,5 @@
 import type { LostReason } from "./clients";
+import type { SourceRow } from "@/lib/shared/sources";
 import type { PeriodPreset, TeamRef } from "./team";
 import type { Role } from "./auth";
 
@@ -50,6 +51,7 @@ export interface SalesData {
   lost: LostRow[];
   teams: TeamRef[];
   people: { id: string; name: string }[];
+  sources: SourceRow[];
 }
 
 export interface SalesTotals {

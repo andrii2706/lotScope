@@ -6,7 +6,9 @@ export type ClientOutcome =
 
 export type ClientStatus = "new" | "searching" | "options" | "bidding" | "bought" | "delivered" | "lost";
 
-export type ClientEventKind = "call" | "missed" | "telegram" | "viber" | "whatsapp" | "email" | "meeting" | "note" | "status";
+export type ClientEventKind = "call" | "missed" | "telegram" | "viber" | "whatsapp" | "instagram" | "sms" | "email" | "meeting" | "note" | "status";
+
+export type ContactChannel = "phone" | "viber" | "telegram" | "whatsapp" | "instagram" | "sms" | "email";
 
 export interface ClientWish {
   cars: string;
@@ -42,6 +44,8 @@ export interface ClientSummary {
   nextAt: string | null;
   lastContactAt: string | null;
   lastAttemptAt: string | null;
+  lastContactKind: ClientEventKind | null;
+  channel: ContactChannel | "";
   outcome: ClientOutcome | null;
 }
 
@@ -97,6 +101,7 @@ export interface ClientInput {
   email: string;
   messenger: string;
   source: string;
+  channel?: ContactChannel | "";
   note: string;
   wish: ClientWish;
   ownerId?: string;

@@ -1,21 +1,12 @@
 "use client";
 
-import { CalendarClock, PhoneMissed, FileText, Image as ImageIcon, Mail, MessageCircle, Phone, RefreshCw, Send, StickyNote, Users } from "lucide-react";
+import { CalendarClock, FileText, Image as ImageIcon } from "lucide-react";
+import { KIND_ICON } from "./kindIcons";
 import { KIND_LABEL, STATUS_LABEL, isClientStatus, isOverdue } from "@/lib/shared/clients";
 import { fmtDateTime, t } from "@/lib/shared/i18n";
-import type { ClientEvent, ClientEventKind } from "@/types/clients";
+import type { ClientEvent } from "@/types/clients";
 
-const ICON: Record<ClientEventKind, typeof Phone> = {
-  call: Phone,
-  missed: PhoneMissed,
-  telegram: Send,
-  viber: MessageCircle,
-  whatsapp: MessageCircle,
-  email: Mail,
-  meeting: Users,
-  note: StickyNote,
-  status: RefreshCw,
-};
+const ICON = KIND_ICON;
 
 const when = (v: string) => fmtDateTime(v, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 

@@ -1,7 +1,7 @@
 import type { CurrentUser } from "@/types/auth";
 import type { ClientEvent, ClientOwnerOption, ClientStatus, ClientSummary, ClientWish } from "@/types/clients";
 import { query } from "./db.ts";
-import { normalizeWish } from "../shared/clients.ts";
+import { INTERACTION_SQL, isChannel, isEventKind, normalizeWish } from "../shared/clients.ts";
 import { normalizeOutcome, outcomeKindFor } from "../shared/outcome.ts";
 
 export interface ClientScope {
@@ -65,15 +65,18 @@ export interface ClientRow {
   next_at: Date | null;
   last_contact: Date | null;
   last_attempt: Date | null;
+  last_kind: string | null;
+  channel: string | null;
   outcome: unknown;
 }
 
-export const CLIENT_SELECT = `select c.id, c.name, c.phone, c.email, c.messenger, c.source, c.status, c.wish, c.note, c.owner_id, u.name as owner_name, c.outcome,
+export const CLIENT_SELECT = `select c.id, c.name, c.phone, c.email, c.messenger, c.source, c.channel, c.status, c.wish, c.note, c.owner_id, u.name as owner_name, c.outcome,
        c.created_at, c.updated_at, c.status_at,
        (select count(*)::int from reports r where r.client_id = c.id) as reports,
        (select e.next_step from client_events e where e.client_id = c.id and not e.next_done and e.next_at is not null order by e.next_at limit 1) as next_step,
        (select e.next_at from client_events e where e.client_id = c.id and not e.next_done and e.next_at is not null order by e.next_at limit 1) as next_at,
-       (select max(e.happened_at) from client_events e where e.client_id = c.id and e.kind in ('call', 'telegram', 'viber', 'whatsapp', 'email', 'meeting')) as last_contact,
+       (select max(e.happened_at) from client_events e where e.client_id = c.id and e.kind in ${INTERACTION_SQL}) as last_contact,
+       (select e.kind from client_events e where e.client_id = c.id and e.kind in ${INTERACTION_SQL} order by e.happened_at desc limit 1) as last_kind,
        (select max(e.happened_at) from client_events e where e.client_id = c.id and e.kind = 'missed') as last_attempt
   from clients c left join users u on u.id = c.owner_id`;
 
@@ -98,6 +101,8 @@ export function rowToClient(r: ClientRow): ClientSummary {
     nextAt: r.next_at ? r.next_at.toISOString() : null,
     lastContactAt: r.last_contact ? r.last_contact.toISOString() : null,
     lastAttemptAt: r.last_attempt ? r.last_attempt.toISOString() : null,
+    lastContactKind: isEventKind(r.last_kind) ? r.last_kind : null,
+    channel: isChannel(r.channel) ? r.channel : "",
     outcome: outcomeKindFor(r.status) ? normalizeOutcome(r.outcome) : null,
   };
 }

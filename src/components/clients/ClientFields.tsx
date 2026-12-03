@@ -1,10 +1,61 @@
 "use client";
 
-import { Combobox, Field, NumberInput, Select } from "@/components/ui";
+import { useState } from "react";
+import { Field, NumberInput, Select } from "@/components/ui";
+import { CHANNEL_LABEL, CONTACT_CHANNELS } from "@/lib/shared/clients";
 import { t } from "@/lib/shared/i18n";
+import { CLIENT_SOURCES, SOURCE_LABEL, isSource, sourceKey } from "@/lib/shared/sources";
 import type { ClientInput, ClientOwnerOption, ClientWish } from "@/types/clients";
+import { CHANNEL_ICON } from "./kindIcons";
 
-const SOURCES = () => ["Instagram", "Facebook", t("Сайт"), t("Рекомендація"), "OLX", t("Повторний клієнт"), t("Дзвінок")];
+function SourcePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const key = sourceKey(value);
+  const [custom, setCustom] = useState(key === "other");
+  const own = custom || key === "other";
+  return (
+    <div>
+      <div role="radiogroup" aria-label={t("Звідки прийшов")} className="flex flex-wrap gap-1.5">
+        {CLIENT_SOURCES.filter((s) => s !== "other").map((s) => (
+          <button
+            key={s}
+            type="button"
+            role="radio"
+            aria-checked={!own && key === s}
+            onClick={() => {
+              setCustom(false);
+              onChange(key === s && !own ? "" : s);
+            }}
+            className={`btn btn-sm rounded-full ${!own && key === s ? "btn-primary" : "border-base-300 bg-base-100 font-medium text-muted"}`}
+          >
+            {SOURCE_LABEL[s]}
+          </button>
+        ))}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={own}
+          onClick={() => {
+            setCustom(true);
+            if (isSource(value)) onChange("");
+          }}
+          className={`btn btn-sm rounded-full ${own ? "btn-primary" : "border-base-300 bg-base-100 font-medium text-muted"}`}
+        >
+          {SOURCE_LABEL.other}
+        </button>
+      </div>
+      {own && (
+        <input
+          className="input input-sm mt-2 w-full"
+          autoFocus
+          value={isSource(value) ? "" : value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={t("Наприклад: виставка, партнерський автосервіс")}
+          aria-label={t("Інше джерело")}
+        />
+      )}
+    </div>
+  );
+}
 
 export function ClientFields({
   value,
@@ -40,15 +91,40 @@ export function ClientFields({
           <Field label="Email">
             <input className="input w-full" type="email" value={value.email} onChange={(e) => set("email", e.target.value)} placeholder="client@gmail.com" />
           </Field>
-          <Field label={t("Звідки прийшов")}>
-            <Combobox minChars={0} options={SOURCES()} value={value.source} onChange={(v) => set("source", v)} placeholder="Instagram" />
-          </Field>
           {canAssign && owners.length > 1 && (
             <label className="block">
               <span className="mb-1.5 block text-[13px] font-medium text-ink">{t("Відповідальний менеджер")}</span>
               <Select value={value.ownerId ?? ""} onChange={(v) => set("ownerId", v)} options={owners.map((o) => ({ value: o.id, label: o.name }))} />
             </label>
           )}
+        </div>
+      </fieldset>
+
+      <fieldset className="grid gap-5 lg:grid-cols-2">
+        <div>
+          <legend className="mb-2 text-[13px] font-medium">{t("Звідки прийшов")}</legend>
+          <SourcePicker value={value.source} onChange={(v) => set("source", v)} />
+        </div>
+        <div>
+          <p className="mb-2 text-[13px] font-medium">{t("Як зручніше зв'язуватися")}</p>
+          <div role="radiogroup" aria-label={t("Як зручніше зв'язуватися")} className="flex flex-wrap gap-1.5">
+            {CONTACT_CHANNELS.map((c) => {
+              const Icon = CHANNEL_ICON[c];
+              const on = value.channel === c;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => set("channel", on ? "" : c)}
+                  className={`btn btn-sm gap-1.5 rounded-full ${on ? "btn-primary" : "border-base-300 bg-base-100 font-medium text-muted"}`}
+                >
+                  <Icon className="size-3.5" /> {CHANNEL_LABEL[c]}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </fieldset>
 

@@ -5,7 +5,7 @@ import { route } from "@/lib/server/route";
 import { goalProgress } from "@/lib/server/goals";
 import { tzOf } from "@/lib/server/reminders";
 import { AUDIT_METRIC, bucketKeys, emptyMetrics, isPeriod, periodRange } from "@/lib/shared/stats";
-import { CLIENT_STATUSES, OPEN_STATUSES, STALE_DAYS } from "@/lib/shared/clients";
+import { CLIENT_STATUSES, INTERACTION_SQL, OPEN_STATUSES, STALE_DAYS } from "@/lib/shared/clients";
 import type { ActivityData, MemberStats, MetricKey, TeamRef } from "@/types/team";
 import type { ClientStatus } from "@/types/clients";
 import type { Role } from "@/types/auth";
@@ -112,7 +112,7 @@ async function handleGET(request: Request) {
   const stale = await query<{ owner_id: string; n: number }>(
     `select c.owner_id, count(*)::int as n from clients c
       where c.company_id = $1 and c.owner_id = any($2) and c.status = any($3)
-        and coalesce((select max(e.happened_at) from client_events e where e.client_id = c.id and e.kind in ('call', 'telegram', 'viber', 'whatsapp', 'email', 'meeting')), '-infinity'::timestamptz) < now() - make_interval(days => $4)
+        and coalesce((select max(e.happened_at) from client_events e where e.client_id = c.id and e.kind in ${INTERACTION_SQL}), '-infinity'::timestamptz) < now() - make_interval(days => $4)
       group by 1`,
     [user.companyId, ids, OPEN_STATUSES, STALE_DAYS],
   );

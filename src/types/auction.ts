@@ -61,18 +61,34 @@ export interface AuctionFeeBreakdown {
   hint: string;
 }
 
+export type TitleGroup = "clean" | "salvage" | "rebuilt" | "parts";
+export type DriveType = "fwd" | "rwd" | "awd";
+export type GearType = "auto" | "manual";
+export type LotSort = "date" | "bid" | "year" | "miles";
+
 export interface SearchFilters {
   make: string;
   model: string;
   yearFrom: number;
   yearTo: number;
+  minMiles: number;
   maxMiles: number;
   maxBidUsd: number;
   auction: "all" | AuctionName;
   damages: string[];
+  excludeDamages: string[];
   excludeFlood: boolean;
   excludeDeployed: boolean;
   runDriveOnly: boolean;
+  titles: TitleGroup[];
+  withinDays: number;
+  location: string;
+  buyNowOnly: boolean;
+  fuels: FuelType[];
+  drives: DriveType[];
+  transmission: GearType | "";
+  keysOnly: boolean;
+  sort: LotSort;
 }
 
 export interface ActiveLot {
@@ -92,6 +108,10 @@ export interface ActiveLot {
   auctionDate: string;
   currentBidUsd: number;
   buyNowUsd: number;
+  fuel: FuelType | "";
+  drive: DriveType | "";
+  transmission: GearType | "";
+  keys: boolean | null;
   photo: string;
   url: string;
 }

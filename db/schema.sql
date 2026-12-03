@@ -282,6 +282,7 @@ create table if not exists client_matches (
 );
 
 alter table clients add column if not exists outcome jsonb;
+alter table clients add column if not exists channel text not null default '';
 
 do $$
 declare t text;

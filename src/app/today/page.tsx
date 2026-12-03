@@ -9,6 +9,7 @@ import { NewLots, RecentReports, StaleList } from "@/components/today/TodaySide"
 import { getToday } from "@/lib/client/clients";
 import { useCan, useMe } from "@/lib/client/me";
 import { openQuickContact, useQuickContactSaved } from "@/lib/client/quickContact";
+import { useMessagesSent } from "@/lib/client/message";
 import { useReports } from "@/lib/client/store";
 import { STALE_DAYS } from "@/lib/shared/clients";
 import { userMessage } from "@/lib/shared/errors";
@@ -34,6 +35,7 @@ export default function TodayPage() {
   const canAnalyze = useCan("analyze");
   const reports = useReports();
   const saved = useQuickContactSaved();
+  const sent = useMessagesSent();
   const [data, setData] = useState<TodayData | null>(null);
   const [error, setError] = useState("");
   const [now] = useState(() => Date.now());
@@ -46,7 +48,7 @@ export default function TodayPage() {
     return () => {
       alive = false;
     };
-  }, [saved]);
+  }, [saved, sent]);
 
   const stale = useMemo(() => staleClients(data?.clients ?? [], now), [data, now]);
   const funnel = useMemo(() => funnelCounts(data?.clients ?? []), [data]);
@@ -117,7 +119,7 @@ export default function TodayPage() {
       </section>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-        {data ? <TodaySteps steps={steps} now={now} funnel={funnel} /> : <div className="skeleton h-80 rounded-box" aria-hidden />}
+        {data ? <TodaySteps steps={steps} now={now} funnel={funnel} clients={data.clients} /> : <div className="skeleton h-80 rounded-box" aria-hidden />}
         <div className="flex min-w-0 flex-col gap-5">
           <StaleList items={stale} />
           <RecentReports reports={mine} />

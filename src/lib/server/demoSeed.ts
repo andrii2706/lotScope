@@ -6,6 +6,8 @@ import { PL_DEFAULTS } from "../shared/defaults.ts";
 import type { Analysis, LotInput, Verdict } from "@/types/report";
 import type { ClientStatus } from "@/types/clients";
 
+const DEMO_SOURCES = ["instagram", "referral", "autoria", "instagram", "site", "repeat", "facebook", "olx"];
+const DEMO_CHANNELS = ["viber", "telegram", "phone", "whatsapp", "viber", "", "telegram", "phone"];
 const id = () => randomUUID().replace(/-/g, "").slice(0, 16);
 const DAY = 86_400_000;
 
@@ -123,11 +125,11 @@ export async function seedDemoCompany(market: "ua" | "pl" = "ua"): Promise<DemoS
       const owner = managers[i % managers.length];
       const created = new Date(now - (45 - i * 4) * DAY);
       await c.query(
-        `insert into clients (id, company_id, owner_id, name, phone, status, wish, source, created_at, updated_at, status_at)
-         values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $10)`,
-        [cid, companyId, owner.id, cl.name, cl.phone, cl.status, JSON.stringify({ cars: cl.cars, yearFrom: cl.yearFrom, yearTo: cl.yearTo, budgetUsd: cl.budget, maxMileageKm: 120000 }), "Instagram", created, new Date(now - i * DAY)],
+        `insert into clients (id, company_id, owner_id, name, phone, status, wish, source, channel, created_at, updated_at, status_at)
+         values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $11)`,
+        [cid, companyId, owner.id, cl.name, cl.phone, cl.status, JSON.stringify({ cars: cl.cars, yearFrom: cl.yearFrom, yearTo: cl.yearTo, budgetUsd: cl.budget, maxMileageKm: 120000 }), DEMO_SOURCES[i % DEMO_SOURCES.length], DEMO_CHANNELS[i % DEMO_CHANNELS.length], created, new Date(now - i * DAY)],
       );
-      const kinds = ["call", "telegram", "viber", "call"];
+      const kinds = [["call", "telegram", "viber", "call"], ["viber", "call", "whatsapp", "viber"], ["instagram", "call", "telegram", "sms"]][i % 3];
       for (let k = 0; k < 3; k += 1) {
         const at = new Date(created.getTime() + (k + 1) * 5 * DAY);
         if (at.getTime() > now || (cl.dueDays < 0 && at.getTime() > now - 10 * DAY)) break;

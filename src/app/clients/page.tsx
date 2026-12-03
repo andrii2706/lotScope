@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { CalendarClock, Columns3, List, LoaderCircle, MessageSquarePlus, Plus, Search, X } from "lucide-react";
+import { CalendarClock, Columns3, List, MessageSquarePlus, Plus, Search, Send } from "lucide-react";
 import { ContactBadge } from "@/components/clients/ContactBadge";
 import { ClientBoard } from "@/components/clients/ClientBoard";
 import { ClientPreview } from "@/components/clients/ClientPreview";
-import { useNewClientRequests } from "@/lib/client/newClient";
+import { openClientForm } from "@/lib/client/clientForm";
+import { openMessage, useMessagesSent } from "@/lib/client/message";
+import { CLIENT_SOURCES, SOURCE_LABEL, sourceKey, sourceLabel, type ClientSource } from "@/lib/shared/sources";
 import { QuickContactButton } from "@/components/clients/QuickContact";
 import { openQuickContact, useQuickContactSaved } from "@/lib/client/quickContact";
 import { askOutcome, needsOutcome } from "@/lib/client/outcome";
@@ -15,48 +16,38 @@ import { usd } from "@/lib/shared/calc";
 import { setLocalPref, useLocalPref } from "@/lib/client/localPref";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Notice, PageHeader, Select } from "@/components/ui";
-import { ClientFields } from "@/components/clients/ClientFields";
 import { StatusPill } from "@/components/clients/StatusPill";
-import { createClient, listClients, updateClient } from "@/lib/client/clients";
+import { listClients, updateClient } from "@/lib/client/clients";
 import { toast } from "@/components/ui";
 import { endOfToday } from "@/lib/client/dates";
-import { useMe } from "@/lib/client/me";
-import { CLIENT_STATUSES, EMPTY_WISH, STALE_DAYS, STATUS_LABEL, contactFreshness, isOverdue, wishSummary } from "@/lib/shared/clients";
+import { CLIENT_STATUSES, KIND_LABEL, STALE_DAYS, STATUS_LABEL, contactFreshness, isOverdue, wishSummary } from "@/lib/shared/clients";
 import { userMessage } from "@/lib/shared/errors";
 import { fmtDateTime, fmtInt, t } from "@/lib/shared/i18n";
 import { stamp } from "@/lib/shared/labels";
-import type { ClientInput, ClientsResponse, ClientStatus } from "@/types/clients";
-
-const blank = (ownerId: string): ClientInput => ({ name: "", phone: "", email: "", messenger: "", source: "", note: "", wish: { ...EMPTY_WISH }, ownerId });
+import type { ClientsResponse, ClientStatus } from "@/types/clients";
 
 export default function ClientsPage() {
-  const router = useRouter();
-  const me = useMe();
-  const myId = me.status === "ready" ? (me.user?.id ?? "") : "";
   const [data, setData] = useState<ClientsResponse | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState<ClientStatus | "" | "open">("open");
   const [owner, setOwner] = useState("");
   const [contact, setContact] = useState<"" | "stale" | "today">("");
+  const [source, setSource] = useState<ClientSource | "">("");
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
-  const newRequests = useNewClientRequests();
-  const [seenRequests, setSeenRequests] = useState(newRequests);
-  const [creating, setCreating] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "1");
-  const [draft, setDraft] = useState<ClientInput>(() => blank(myId));
   const [selected, setSelected] = useState("");
   const [version, setVersion] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState("");
   const view = useLocalPref("lotscope.clientsView", "list") === "board" ? "board" : "list";
   const board = view === "board";
   const setView = (v: "list" | "board") => setLocalPref("lotscope.clientsView", v);
   const reload = useQuickContactSaved();
-  if (newRequests !== seenRequests) {
-    setSeenRequests(newRequests);
-    setDraft(blank(myId));
-    setCreating(true);
-  }
+  const sent = useMessagesSent();
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("new") !== "1") return;
+    window.history.replaceState(null, "", "/clients");
+    void openClientForm();
+  }, []);
 
   useEffect(() => {
     const id = setTimeout(() => setQuery(q.trim()), 300);
@@ -71,7 +62,7 @@ export default function ClientsPage() {
     return () => {
       alive = false;
     };
-  }, [owner, query, status, board, reload, version]);
+  }, [owner, query, status, board, reload, version, sent]);
 
   const clients = useMemo(
     () =>
@@ -81,8 +72,9 @@ export default function ClientsPage() {
           if (!contact) return true;
           const f = contactFreshness(c);
           return contact === "today" ? f?.level === "today" : f?.level === "stale" || f?.level === "never";
-        }),
-    [data, status, board, contact],
+        })
+        .filter((c) => !source || (sourceKey(c.source) || "other") === source),
+    [data, status, board, contact, source],
   );
   const active = clients.find((c) => c.id === selected)?.id ?? clients[0]?.id ?? "";
   const pick = (e: React.MouseEvent, id: string) => {
@@ -121,39 +113,18 @@ export default function ClientsPage() {
     return (data?.clients ?? []).filter((c) => c.nextAt && c.status !== "lost" && Date.parse(c.nextAt) <= end).sort((a, b) => Date.parse(a.nextAt ?? "") - Date.parse(b.nextAt ?? ""));
   }, [data]);
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    if (!draft.name.trim()) return setProblem(t("Вкажіть ім'я клієнта."));
-    setSaving(true);
-    setProblem("");
-    try {
-      const { client } = await createClient({ ...draft, ownerId: draft.ownerId || myId });
-      router.push(`/clients/${client.id}`);
-    } catch (err) {
-      setProblem(userMessage(err, t("Не вдалося зберегти клієнта.")));
-      setSaving(false);
-    }
-  }
-
   return (
     <div>
       <PageHeader
         title={t("Клієнти")}
         description={t("Хто який автомобіль хоче, що з ним обговорили і який наступний крок. Звіти LotScope можна прив'язати до клієнта.")}
         action={
-          !creating && (
-            <div className="flex flex-wrap gap-2">
-              <QuickContactButton />
-              <Button
-                onClick={() => {
-                  setDraft(blank(myId));
-                  setCreating(true);
-                }}
-              >
-                <Plus className="size-4" /> {t("Новий клієнт")}
-              </Button>
-            </div>
-          )
+          <div className="flex flex-wrap gap-2">
+            <QuickContactButton />
+            <Button onClick={() => void openClientForm()}>
+              <Plus className="size-4" /> {t("Новий клієнт")}
+            </Button>
+          </div>
         }
       />
       {error && (
@@ -164,30 +135,6 @@ export default function ClientsPage() {
         </div>
       )}
 
-      {creating && (
-        <form onSubmit={save} noValidate className="card mb-6 p-5 sm:p-6">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">{t("Новий клієнт")}</h2>
-            <button type="button" aria-label={t("Закрити")} onClick={() => setCreating(false)} className="rounded-lg p-2 text-muted hover:bg-panel2 hover:text-ink">
-              <X className="size-4" />
-            </button>
-          </div>
-          <ClientFields value={draft} onChange={setDraft} owners={data?.owners ?? []} canAssign={data?.canAssign ?? false} invalidName={Boolean(problem) && !draft.name.trim()} />
-          {problem && (
-            <p role="alert" className="mt-3 text-sm font-bold text-bad">
-              {problem}
-            </p>
-          )}
-          <div className="mt-5 flex gap-3">
-            <Button type="submit" disabled={saving}>
-              {saving && <LoaderCircle className="size-4 animate-spin" />} {t("Зберегти клієнта")}
-            </Button>
-            <Button variant="secondary" onClick={() => setCreating(false)}>
-              {t("Скасувати")}
-            </Button>
-          </div>
-        </form>
-      )}
 
       {contactStats.stale > 0 && contact !== "stale" && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-bad/25 bg-bad-bg px-4 py-3 text-sm">
@@ -263,6 +210,14 @@ export default function ClientsPage() {
             ]}
           />
         </label>
+        <label className="w-full sm:w-56">
+          <span className="mb-1.5 block text-[13px] font-medium text-ink">{t("Звідки прийшов")}</span>
+          <Select<ClientSource | "">
+            value={source}
+            onChange={setSource}
+            options={[{ value: "", label: t("Усі джерела") }, ...CLIENT_SOURCES.map((s) => ({ value: s, label: SOURCE_LABEL[s] }))]}
+          />
+        </label>
         {data?.canAssign && (data.owners.length ?? 0) > 1 && (
           <label className="w-full sm:w-56">
             <span className="mb-1.5 block text-[13px] font-medium text-ink">{t("Менеджер")}</span>
@@ -282,10 +237,7 @@ export default function ClientsPage() {
           {!query && status === "open" && (
             <Button
               className="mt-4"
-              onClick={() => {
-                setDraft(blank(myId));
-                setCreating(true);
-              }}
+              onClick={() => void openClientForm()}
             >
               <Plus className="size-4" /> {t("Додати першого клієнта")}
             </Button>
@@ -315,6 +267,7 @@ export default function ClientsPage() {
                       </span>
                       <span className="block truncate text-xs text-muted">
                         {[c.phone, c.ownerName && data.canAssign ? c.ownerName : ""].filter(Boolean).join(" · ") || "—"}
+                        {c.source && <span className="badge badge-ghost badge-xs ml-1.5 align-middle font-medium">{sourceLabel(c.source)}</span>}
                       </span>
                     </span>
                     <span className="min-w-0 text-sm">
@@ -341,19 +294,30 @@ export default function ClientsPage() {
                         <span className="block text-muted">{t("Без наступного кроку")}</span>
                       )}
                       <span className="text-xs text-muted">
-                        {t("Останній контакт")}: {c.lastContactAt ? stamp(c.lastContactAt) : t("ще не було")}
+                        {t("Останній контакт")}: {c.lastContactAt ? `${c.lastContactKind ? `${KIND_LABEL[c.lastContactKind]}, ` : ""}${stamp(c.lastContactAt)}` : t("ще не було")}
                       </span>
                     </span>
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => openQuickContact(c.id)}
-                    aria-label={t("Відмітити контакт з {v0}", { v0: c.name })}
-                    title={t("Відмітити контакт")}
-                    className="m-2 grid w-10 shrink-0 place-items-center self-center rounded-lg text-muted hover:bg-surface hover:text-ink sm:m-3"
-                  >
-                    <MessageSquarePlus className="size-5" />
-                  </button>
+                  <span className="m-2 flex shrink-0 flex-col items-center justify-center gap-1 sm:m-3 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => openMessage(c)}
+                      aria-label={t("Написати клієнту {v0}", { v0: c.name })}
+                      title={t("Написати повідомлення")}
+                      className="btn btn-ghost btn-square btn-sm text-muted"
+                    >
+                      <Send className="size-[18px]" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openQuickContact(c.id)}
+                      aria-label={t("Відмітити контакт з {v0}", { v0: c.name })}
+                      title={t("Відмітити контакт")}
+                      className="btn btn-ghost btn-square btn-sm text-muted"
+                    >
+                      <MessageSquarePlus className="size-[18px]" />
+                    </button>
+                  </span>
                 </li>
               );
             })}

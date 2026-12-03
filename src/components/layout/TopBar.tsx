@@ -2,12 +2,12 @@
 
 import { Bell, ChevronDown, LogOut, MessageSquarePlus, Moon, Plus, ScanSearch, Search, Sun, UserPlus, UserRound } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Menu, MenuButton, MenuHeader, MenuLink, MenuSeparator } from "@/components/ui/Menu";
 import { EXTRA_CRUMBS, isActivePath } from "@/config/navigation";
 import { useCrumb } from "@/lib/client/crumb";
 import type { DueState } from "@/lib/client/due";
-import { requestNewClient } from "@/lib/client/newClient";
+import { openClientForm } from "@/lib/client/clientForm";
 import { setPaletteOpen } from "@/lib/client/palette";
 import { openQuickContact } from "@/lib/client/quickContact";
 import { fmtTime, t } from "@/lib/shared/i18n";
@@ -106,8 +106,6 @@ function homeHref(user: Me) {
 }
 
 export function CreateMenu({ user, fab }: { user: Me; fab?: boolean }) {
-  const router = useRouter();
-  const pathname = usePathname();
   const canAnalyze = allows(user.role, "analyze");
   const canClients = allows(user.role, "clients");
   const canSearch = allows(user.role, "search");
@@ -154,8 +152,7 @@ export function CreateMenu({ user, fab }: { user: Me; fab?: boolean }) {
                 icon={<UserPlus className="size-[18px]" />}
                 onClick={() => {
                   close();
-                  if (pathname === "/clients") requestNewClient();
-                  else router.push("/clients?new=1");
+                  void openClientForm();
                 }}
               >
                 {t("Новий клієнт")}

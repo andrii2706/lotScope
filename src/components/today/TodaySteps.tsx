@@ -1,6 +1,7 @@
 "use client";
 
-import { MessageCircle, Phone, Send } from "lucide-react";
+import { Phone, Send } from "lucide-react";
+import { openMessage } from "@/lib/client/message";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "@/components/ui";
@@ -9,10 +10,10 @@ import { STATUS_LABEL, contactLinks } from "@/lib/shared/clients";
 import { userMessage } from "@/lib/shared/errors";
 import { fmtTime, t } from "@/lib/shared/i18n";
 import { stepTiming } from "@/lib/shared/today";
-import type { ClientStatus } from "@/types/clients";
+import type { ClientStatus, ClientSummary } from "@/types/clients";
 import type { TodayStep } from "@/types/today";
 
-export function TodaySteps({ steps, now, funnel }: { steps: TodayStep[]; now: number; funnel: { status: ClientStatus; count: number }[] }) {
+export function TodaySteps({ steps, now, funnel, clients }: { steps: TodayStep[]; now: number; funnel: { status: ClientStatus; count: number }[]; clients: ClientSummary[] }) {
   const [done, setDone] = useState<string[]>([]);
   const [busy, setBusy] = useState("");
   const visible = steps.filter((s) => !done.includes(s.eventId));
@@ -51,7 +52,7 @@ export function TodaySteps({ steps, now, funnel }: { steps: TodayStep[]; now: nu
             const when = stepTiming(s.nextAt, now);
             const links = contactLinks(s);
             const call = links.find((l) => l.kind === "phone");
-            const chat = links.find((l) => l.kind === "telegram") ?? links.find((l) => l.kind === "viber") ?? links.find((l) => l.kind === "email");
+            const full = clients.find((c) => c.id === s.clientId);
             return (
               <li key={s.eventId} className="list-row items-center gap-3 rounded-none border-b border-base-300 px-4 py-3.5 last:border-b-0 sm:gap-4 sm:px-5">
                 <input
@@ -79,10 +80,10 @@ export function TodaySteps({ steps, now, funnel }: { steps: TodayStep[]; now: nu
                       <Phone className="size-4" />
                     </a>
                   )}
-                  {chat && (
-                    <a href={chat.href} target="_blank" rel="noreferrer" aria-label={t("Написати в {v0}: {v1}", { v0: chat.label, v1: s.clientName })} className="btn btn-square btn-sm border-base-300 bg-base-100 text-muted hover:text-primary">
-                      {chat.kind === "telegram" ? <Send className="size-4" /> : <MessageCircle className="size-4" />}
-                    </a>
+                  {full && (
+                    <button type="button" onClick={() => openMessage(full)} aria-label={t("Написати клієнту {v0}", { v0: s.clientName })} title={t("Написати повідомлення")} className="btn btn-square btn-sm border-base-300 bg-base-100 text-muted hover:text-primary">
+                      <Send className="size-4" />
+                    </button>
                   )}
                 </span>
               </li>

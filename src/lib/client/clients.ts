@@ -40,6 +40,8 @@ export function listClients(filters: { status?: string; owner?: string; q?: stri
   return api<ClientsResponse>(`/api/clients${qs ? `?${qs}` : ""}`);
 }
 
+export const getOwners = () => api<ClientsResponse>("/api/clients?only=owners");
+
 export const getClient = (id: string) => api<ClientDetail>(`/api/clients/${id}`);
 
 export const createClient = (input: ClientInput) => api<{ client: ClientSummary }>("/api/clients", { body: input });

@@ -1,25 +1,27 @@
 "use client";
 
+import { openClientForm } from "@/lib/client/clientForm";
 import { useCrumbTitle } from "@/lib/client/crumb";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Check, Columns3, ExternalLink, FileText, LoaderCircle, Mail, MessageCircle, Pencil, Phone, Plus, Search, Send, Trash2, Unlink } from "lucide-react";
+import { ArrowLeft, Check, Columns3, ExternalLink, FileText, Mail, MessageCircle, Pencil, Phone, Plus, Search, Send, Trash2, Unlink } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Notice, PageHeader, Select, confirmDialog } from "@/components/ui";
-import { ClientFields } from "@/components/clients/ClientFields";
 import { EventComposer } from "@/components/clients/EventComposer";
 import { Timeline } from "@/components/clients/Timeline";
-import { MessageTemplates } from "@/components/clients/MessageTemplates";
+import { MessageCard } from "@/components/clients/MessageComposer";
+import { ChannelStats } from "@/components/clients/ChannelStats";
+import { sourceLabel } from "@/lib/shared/sources";
+import { useMessagesSent } from "@/lib/client/message";
 import { ClientMatches } from "@/components/clients/ClientMatches";
 import { QuickMarks } from "@/components/clients/QuickMarks";
 import { OutcomeCard } from "@/components/clients/OutcomeCard";
 import { askOutcome, needsOutcome } from "@/lib/client/outcome";
 import { ContactBadge } from "@/components/clients/ContactBadge";
-import { useMe, useCan } from "@/lib/client/me";
-import { useReports, useSettings } from "@/lib/client/store";
+import { useReports } from "@/lib/client/store";
 import { StatusPill } from "@/components/clients/StatusPill";
 import { deleteClient, getClient, linkReport, setNextDone, updateClient } from "@/lib/client/clients";
-import { CLIENT_STATUSES, STATUS_LABEL, contactLinks, searchHrefFromWish, wishSummary } from "@/lib/shared/clients";
+import { CHANNEL_LABEL, CLIENT_STATUSES, STATUS_LABEL, contactLinks, searchHrefFromWish, wishSummary } from "@/lib/shared/clients";
 import { userMessage } from "@/lib/shared/errors";
 import { fmtDate, fmtInt, t } from "@/lib/shared/i18n";
 import { formatDate, lotTitle } from "@/lib/shared/labels";
@@ -31,13 +33,9 @@ export default function ClientPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const reports = useReports();
-  const settings = useSettings();
-  const me = useMe();
-  const canSettings = useCan("settings");
+  const sent = useMessagesSent();
   const [data, setData] = useState<ClientDetail | null>(null);
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<ClientInput | null>(null);
   const [busy, setBusy] = useState(false);
   const [attach, setAttach] = useState("");
   useCrumbTitle(data?.client.name);
@@ -59,7 +57,7 @@ export default function ClientPage() {
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, sent]);
 
   const free = useMemo(() => reports.filter((r) => r.saved && !r.clientId && !data?.reports.some((x) => x.id === r.id)).slice(0, 50), [reports, data]);
 
@@ -78,8 +76,6 @@ export default function ClientPage() {
   if (!data) return <p className="text-sm text-muted">{t("Завантажую…")}</p>;
   const c = data.client;
   const links = contactLinks(c);
-  const shared = reports.find((r) => r.clientId === c.id && r.share);
-  const reportUrl = shared?.share && typeof window !== "undefined" ? `${window.location.origin}/r/${shared.share.token}` : "";
   const fuel: Record<string, string> = { petrol: t("Бензин"), diesel: t("Дизель"), hybrid: t("Гібрид"), electric: t("Електро") };
   const gear: Record<string, string> = { auto: t("Автомат"), manual: t("Механіка") };
   const drive: Record<string, string> = { fwd: t("Передній"), rwd: t("Задній"), awd: t("Повний") };
@@ -198,38 +194,13 @@ export default function ClientPage() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
         <div className="space-y-5">
-          {editing && draft ? (
-            <form
-              noValidate
-              className="card p-5"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!draft.name.trim()) return setError(t("Вкажіть ім'я клієнта."));
-                const { ownerId, ...rest } = draft;
-                if (await patch(ownerId && ownerId !== c.ownerId ? draft : rest)) setEditing(false);
-              }}
-            >
-              <ClientFields value={draft} onChange={setDraft} owners={data.owners} canAssign={data.canAssign} />
-              <div className="mt-5 flex gap-3">
-                <Button type="submit" disabled={busy}>
-                  {busy && <LoaderCircle className="size-4 animate-spin" />} {t("Зберегти")}
-                </Button>
-                <Button variant="secondary" onClick={() => setEditing(false)}>
-                  {t("Скасувати")}
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <>
+          <>
               <section className="card p-5">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <h2 className="font-semibold">{t("Контакти")}</h2>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      setDraft({ name: c.name, phone: c.phone, email: c.email, messenger: c.messenger, source: c.source, note: c.note, wish: c.wish, ownerId: c.ownerId ?? "" });
-                      setEditing(true);
-                    }}
+                    onClick={() => void openClientForm(c).then((saved) => saved && load())}
                   >
                     <Pencil className="size-4" /> {t("Редагувати")}
                   </Button>
@@ -255,10 +226,24 @@ export default function ClientPage() {
                   )}
                   {c.source && (
                     <div className="flex gap-2">
-                      <dt className="w-24 shrink-0 text-muted">{t("Джерело")}</dt>
-                      <dd>{c.source}</dd>
+                      <dt className="w-24 shrink-0 text-muted">{t("Звідки прийшов")}</dt>
+                      <dd>
+                        <span className="badge badge-soft badge-info font-medium">{sourceLabel(c.source)}</span>
+                      </dd>
                     </div>
                   )}
+                  {c.channel && (
+                    <div className="flex gap-2">
+                      <dt className="w-24 shrink-0 text-muted">{t("Зручний канал")}</dt>
+                      <dd className="font-semibold">{CHANNEL_LABEL[c.channel]}</dd>
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <dt className="w-24 shrink-0 text-muted">{t("Як контактували")}</dt>
+                    <dd className="min-w-0">
+                      <ChannelStats events={data.events} />
+                    </dd>
+                  </div>
                   <div className="flex gap-2">
                     <dt className="w-24 shrink-0 text-muted">{t("Додано")}</dt>
                     <dd>{formatDate(c.createdAt)}</dd>
@@ -300,8 +285,7 @@ export default function ClientPage() {
                   <p className="text-sm text-muted">{t("Запит ще не заповнено. Натисніть «Редагувати».")}</p>
                 )}
               </section>
-            </>
-          )}
+          </>
 
           <section className="card p-5">
             <div className="mb-3 flex items-center justify-between gap-2">
@@ -369,15 +353,7 @@ export default function ClientPage() {
 
         <div className="space-y-5">
           <QuickMarks client={c} onSaved={() => void load()} />
-          <MessageTemplates
-            client={c}
-            saved={settings.messageTemplates}
-            manager={me.status === "ready" ? (me.user?.name ?? "") : ""}
-            company={settings.companyName || (me.status === "ready" ? (me.user?.companyName ?? "") : "")}
-            reportUrl={reportUrl}
-            canEdit={canSettings}
-            onLogged={() => void load()}
-          />
+          <MessageCard client={c} />
           <ClientMatches clientId={c.id} hasWish={Boolean(c.wish.cars.trim())} />
           <section className="card p-5">
             <h2 className="mb-4 font-semibold">{t("Новий запис")}</h2>

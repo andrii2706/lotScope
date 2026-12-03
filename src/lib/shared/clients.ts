@@ -1,4 +1,4 @@
-import type { ClientEventKind, ClientStatus, ClientWish } from "@/types/clients";
+import type { ClientEventKind, ClientStatus, ClientWish, ContactChannel } from "@/types/clients";
 import { L, t } from "./i18n.ts";
 import { MAKES } from "./cars.ts";
 
@@ -25,9 +25,34 @@ export const STATUS_TONE: Record<ClientStatus, "info" | "warn" | "good" | "bad" 
   lost: "muted",
 };
 
-export const EVENT_KINDS: Exclude<ClientEventKind, "status">[] = ["call", "missed", "telegram", "viber", "whatsapp", "email", "meeting", "note"];
+export const EVENT_KINDS: Exclude<ClientEventKind, "status">[] = ["call", "missed", "viber", "telegram", "whatsapp", "instagram", "sms", "email", "meeting", "note"];
 
-export const INTERACTION_KINDS: ClientEventKind[] = ["call", "telegram", "viber", "whatsapp", "email", "meeting"];
+export const INTERACTION_KINDS: ClientEventKind[] = ["call", "telegram", "viber", "whatsapp", "instagram", "sms", "email", "meeting"];
+
+export const INTERACTION_SQL = `(${INTERACTION_KINDS.map((k) => `'${k}'`).join(", ")})`;
+
+export const CONTACT_CHANNELS: ContactChannel[] = ["phone", "viber", "telegram", "whatsapp", "instagram", "sms", "email"];
+
+export const CHANNEL_LABEL: Record<ContactChannel, string> = L({
+  phone: "Дзвінок",
+  viber: "Viber",
+  telegram: "Telegram",
+  whatsapp: "WhatsApp",
+  instagram: "Instagram",
+  sms: "SMS",
+  email: "Email",
+});
+
+export const isChannel = (v: unknown): v is ContactChannel => typeof v === "string" && (CONTACT_CHANNELS as string[]).includes(v);
+
+export function kindOfChannel(c: ContactChannel): Exclude<ClientEventKind, "status"> {
+  return c === "phone" ? "call" : c;
+}
+
+export function channelCounts(events: { kind: ClientEventKind }[]): { kind: ClientEventKind; count: number }[] {
+  const order: ClientEventKind[] = [...INTERACTION_KINDS, "missed"];
+  return order.map((kind) => ({ kind, count: events.filter((e) => e.kind === kind).length })).filter((x) => x.count > 0);
+}
 
 export const KIND_LABEL: Record<ClientEventKind, string> = L({
   call: "Дзвінок",
@@ -35,6 +60,8 @@ export const KIND_LABEL: Record<ClientEventKind, string> = L({
   telegram: "Telegram",
   viber: "Viber",
   whatsapp: "WhatsApp",
+  instagram: "Instagram",
+  sms: "SMS",
   email: "Email",
   meeting: "Зустріч",
   note: "Нотатка",

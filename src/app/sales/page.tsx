@@ -1,5 +1,6 @@
 "use client";
 
+import { SourcesCard } from "@/components/stats/SourcesCard";
 import { Funnel } from "@/components/stats/Funnel";
 import { Download } from "lucide-react";
 import Link from "next/link";
@@ -180,6 +181,8 @@ export default function SalesPage() {
               <p className="border-t border-line px-4 py-2 text-xs text-muted">{t("«Підібрано авто» — звіти, прив'язані до клієнтів менеджера за період. «Не продано авто» — запропоновані авто в угодах, закритих за період, які клієнт не купив. «У роботі» й «Без контакту» — на сьогодні.")}</p>
             </section>
           )}
+
+          <SourcesCard rows={data.sources ?? []} />
 
           <section className="mb-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <div className="card p-5">

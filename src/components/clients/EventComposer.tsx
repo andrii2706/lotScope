@@ -4,6 +4,7 @@ import { LoaderCircle, Paperclip, Send, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button, Field } from "@/components/ui";
 import { EVENT_KINDS, KIND_LABEL } from "@/lib/shared/clients";
+import { KIND_ICON } from "./kindIcons";
 import { addClientEvent, fileToUpload, uploadClientFile } from "@/lib/client/clients";
 import { fromLocalInput, toLocalInput } from "@/lib/client/dates";
 import { userMessage } from "@/lib/shared/errors";
@@ -74,8 +75,12 @@ export function EventComposer({ clientId, onSaved }: { clientId: string; onSaved
             role="radio"
             aria-checked={kind === k}
             onClick={() => setKind(k)}
-            className={`rounded-full border px-3 py-1.5 text-[13px] font-semibold transition ${kind === k ? "border-accent-text bg-accent text-accent-ink" : "border-line2 text-muted hover:text-ink"}`}
+            className={`btn btn-sm gap-1.5 rounded-full ${kind === k ? "btn-primary" : "border-base-300 bg-base-100 font-medium text-muted"}`}
           >
+            {(() => {
+              const Icon = KIND_ICON[k];
+              return <Icon className="size-3.5" />;
+            })()}
             {KIND_LABEL[k]}
           </button>
         ))}

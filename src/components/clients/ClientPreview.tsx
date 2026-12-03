@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, FileText, Mail, MessageCircle, MessageSquarePlus, Phone, Search, Send } from "lucide-react";
+import { ArrowRight, Check, FileText, Mail, MessageSquareText, MessageCircle, MessageSquarePlus, Phone, Search, Send } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "@/components/ui";
@@ -9,8 +9,11 @@ import { QuickMarks } from "@/components/clients/QuickMarks";
 import { StatusPill } from "@/components/clients/StatusPill";
 import { getClient, setNextDone } from "@/lib/client/clients";
 import { openQuickContact, useQuickContactSaved } from "@/lib/client/quickContact";
+import { openMessage, useMessagesSent } from "@/lib/client/message";
+import { sourceLabel } from "@/lib/shared/sources";
+import { ChannelStats } from "@/components/clients/ChannelStats";
 import { usd } from "@/lib/shared/calc";
-import { CLIENT_STATUSES, KIND_LABEL, STATUS_LABEL, contactLinks, isOverdue, searchHrefFromWish, wishSummary } from "@/lib/shared/clients";
+import { CHANNEL_LABEL, CLIENT_STATUSES, KIND_LABEL, STATUS_LABEL, contactLinks, isOverdue, searchHrefFromWish, wishSummary } from "@/lib/shared/clients";
 import { userMessage } from "@/lib/shared/errors";
 import { fmtDateTime, fmtInt, t } from "@/lib/shared/i18n";
 import { stamp } from "@/lib/shared/labels";
@@ -22,6 +25,7 @@ const STEPS: ClientStatus[] = CLIENT_STATUSES.filter((s) => s !== "lost");
 
 export function ClientPreview({ clientId, version, onMove, onChanged }: { clientId: string; version: string; onMove: (id: string, next: ClientStatus) => void; onChanged: () => void }) {
   const saved = useQuickContactSaved();
+  const sent = useMessagesSent();
   const [data, setData] = useState<ClientDetail | null>(null);
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
@@ -39,7 +43,7 @@ export function ClientPreview({ clientId, version, onMove, onChanged }: { client
     return () => {
       alive = false;
     };
-  }, [clientId, version, saved, tick]);
+  }, [clientId, version, saved, sent, tick]);
 
   const reload = () => {
     setTick((n) => n + 1);
@@ -86,9 +90,11 @@ export function ClientPreview({ clientId, version, onMove, onChanged }: { client
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <StatusPill status={c.status} />
           <ContactBadge client={c} />
+          {c.source && <span className="badge badge-soft badge-info badge-sm font-medium">{sourceLabel(c.source)}</span>}
+          {c.channel && <span className="badge badge-ghost badge-sm font-medium">{t("зручно: {v0}", { v0: CHANNEL_LABEL[c.channel] })}</span>}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          {links.slice(0, 3).map((l, i) => {
+          {links.slice(0, 2).map((l, i) => {
             const Icon = LINK_ICON[l.kind];
             return (
               <a
@@ -102,6 +108,9 @@ export function ClientPreview({ clientId, version, onMove, onChanged }: { client
               </a>
             );
           })}
+          <button type="button" onClick={() => openMessage(c)} className="btn btn-sm gap-1.5 border-base-300 bg-base-100 hover:bg-base-200">
+            <MessageSquareText className="size-4" /> {t("Написати")}
+          </button>
           <button type="button" onClick={() => openQuickContact(c.id)} className="btn btn-sm gap-1.5 border-base-300 bg-base-100 hover:bg-base-200">
             <MessageSquarePlus className="size-4" /> {t("Відмітити")}
           </button>
@@ -182,6 +191,10 @@ export function ClientPreview({ clientId, version, onMove, onChanged }: { client
       </div>
 
       <div className="px-5 pb-5 pt-5">
+        <h3 className="mb-2 text-sm font-semibold">{t("Як контактували")}</h3>
+        <div className="mb-4">
+          <ChannelStats events={data.events} />
+        </div>
         <h3 className="mb-2 text-sm font-semibold">{t("Остання взаємодія")}</h3>
         {recent.length === 0 ? (
           <p className="text-sm text-muted">{t("Записів ще немає.")}</p>
