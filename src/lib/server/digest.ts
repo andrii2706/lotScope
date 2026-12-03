@@ -1,0 +1,101 @@
+import { query } from "./db.ts";
+import { listEmail, mailConfigured, sendMail } from "./mail.ts";
+import { sendPush } from "./push.ts";
+import { dueItems, endOfDayIn, tzOf, unseenMatches } from "./reminders.ts";
+import { escapeHtml, sendMessage } from "./telegram.ts";
+import { normalizePrefs } from "../shared/prefs.ts";
+import { fmtTime, langOf, t, withLang } from "../shared/i18n.ts";
+
+const appUrl = () => (process.env.APP_URL || "").replace(/\/+$/, "");
+
+interface DigestUser {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  telegram_id: string | null;
+  prefs: unknown;
+  market: string | null;
+  company_id: string;
+  team_id: string | null;
+}
+
+async function recipients(roles: string[]): Promise<DigestUser[]> {
+  return query<DigestUser>(
+    `select u.id, u.email, u.name, u.role, u.telegram_id, u.prefs, c.settings->>'market' as market, u.company_id, u.team_id
+       from users u join companies c on c.id = u.company_id
+      where u.active and not c.suspended and u.role = any($1) and u.email not like '%@lotscope.demo'`,
+    [roles],
+  );
+}
+
+export async function morningDigest(): Promise<{ users: number; sent: number }> {
+  let sent = 0;
+  const users = await recipients(["manager", "lead", "user", "admin"]);
+  for (const u of users) {
+    const prefs = normalizePrefs(u.prefs);
+    if (!prefs.notify.digest) continue;
+    const tz = tzOf(u.market);
+    const items = await dueItems(u.id, endOfDayIn(tz), 20);
+    const matches = await unseenMatches(u.id);
+    if (!items.length && !matches) continue;
+    const lang = langOf(u.market);
+    await withLang(lang, async () => {
+      const now = Date.now();
+      const lines = items.map((i) => `${Date.parse(i.nextAt) < now ? t("прострочено") : fmtTime(i.nextAt, { hour: "2-digit", minute: "2-digit", timeZone: tz })} · ${i.clientName}: ${i.nextStep || t("наступний крок")}`);
+      if (matches) lines.push(t("Нових лотів під запити клієнтів: {v0}", { v0: matches }));
+      const title = items.length ? t("Кроків по клієнтах на сьогодні: {v0}", { v0: items.length }) : t("Нові лоти під запити клієнтів");
+      const link = `${appUrl()}/clients`;
+      const jobs: Promise<unknown>[] = [];
+      if (mailConfigured() && u.email) jobs.push(sendMail({ to: u.email, ...listEmail({ lang, subject: `LotScope: ${title}`, intro: t("Доброго ранку, {v0}! Ось що заплановано на сьогодні.", { v0: u.name }), items: lines, button: t("Відкрити клієнтів"), link }) }));
+      if (prefs.notify.telegram && u.telegram_id) jobs.push(sendMessage(u.telegram_id, `<b>${escapeHtml(title)}</b>\n${lines.map((l) => `• ${escapeHtml(l)}`).join("\n")}`));
+      if (prefs.notify.push) jobs.push(sendPush(u.id, { title, body: lines.slice(0, 3).join("\n"), url: "/clients" }));
+      await Promise.allSettled(jobs);
+    });
+    sent += 1;
+  }
+  return { users: users.length, sent };
+}
+
+interface WeekRow {
+  id: string;
+  name: string;
+  analyses: number;
+  contacts: number;
+  deals: number;
+  overdue: number;
+}
+
+export async function weeklyReport(): Promise<{ sent: number }> {
+  if (!mailConfigured()) return { sent: 0 };
+  let sent = 0;
+  for (const boss of await recipients(["admin", "lead"])) {
+    const team = boss.role === "lead" ? (boss.team_id ?? "") : null;
+    const rows = await query<WeekRow>(
+      `select u.id, u.name,
+              (select count(*)::int from audit_log a where a.user_id = u.id and a.action = 'analyze' and a.created_at > now() - interval '7 days') as analyses,
+              (select count(*)::int from client_events e where e.user_id = u.id and e.kind <> 'status' and e.happened_at > now() - interval '7 days') as contacts,
+              (select count(*)::int from client_events e join clients c on c.id = e.client_id where c.owner_id = u.id and e.kind = 'status' and e.body = 'bought' and e.happened_at > now() - interval '7 days') as deals,
+              (select count(*)::int from client_events e join clients c on c.id = e.client_id where c.owner_id = u.id and not e.next_done and e.next_at < now()) as overdue
+         from users u where u.company_id = $1 and u.active and u.role in ('manager', 'lead', 'user') and ($2::text is null or u.team_id = $2)
+        order by u.name`,
+      [boss.company_id, team],
+    );
+    if (!rows.length) continue;
+    const lang = langOf(boss.market);
+    const mail = withLang(lang, () => {
+      const total = rows.reduce((s, r) => ({ a: s.a + r.analyses, c: s.c + r.contacts, d: s.d + r.deals }), { a: 0, c: 0, d: 0 });
+      const lines = rows.map((r) => t("{v0}: аналізів {v1}, контактів {v2}, угод {v3}{v4}", { v0: r.name, v1: r.analyses, v2: r.contacts, v3: r.deals, v4: r.overdue ? t(", прострочених кроків {v0}", { v0: r.overdue }) : "" }));
+      return listEmail({
+        lang,
+        subject: t("LotScope: підсумки тижня"),
+        intro: t("{v0}, підсумки команди за 7 днів: аналізів {v1}, контактів з клієнтами {v2}, угод {v3}.", { v0: boss.name, v1: total.a, v2: total.c, v3: total.d }),
+        items: lines,
+        button: t("Відкрити ефективність"),
+        link: `${appUrl()}/activity`,
+      });
+    });
+    if (await sendMail({ to: boss.email, ...mail })) sent += 1;
+  }
+  return { sent };
+}

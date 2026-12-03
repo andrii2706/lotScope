@@ -63,3 +63,7 @@ export function useCan(permission: Permission): boolean {
   const me = useMe();
   return me.status === "ready" && Boolean(me.user) && can(me.user, permission);
 }
+
+export function currentUser(): Me | null {
+  return state.status === "ready" ? state.user : null;
+}

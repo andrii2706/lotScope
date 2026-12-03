@@ -53,34 +53,26 @@ export async function destroySession() {
   store.delete(SESSION_COOKIE);
 }
 
-export async function currentUser(): Promise<CurrentUser | null> {
-  if (!dbConfigured()) return null;
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) return null;
-  const rows = await query<{
-    id: string;
-    email: string;
-    name: string;
-    role: Role;
-    company_id: string;
-    company_name: string;
-    team_id: string | null;
-    team_name: string | null;
-    kind: "team" | "personal";
-    suspended: boolean;
-    suspended_reason: string;
-    expires_at: Date;
-    market: string | null;
-  }>(
-    `select u.id, u.email, u.name, u.role, u.company_id, c.name as company_name, u.team_id, t.name as team_name,
-            c.kind, c.suspended, c.suspended_reason, s.expires_at, c.settings->>'market' as market
-       from sessions s join users u on u.id = s.user_id join companies c on c.id = u.company_id
-       left join teams t on t.id = u.team_id
-      where s.token_hash = $1 and s.expires_at > now() and s.created_at + make_interval(secs => $2) > now() and u.active`,
-    [sha256(token), sessionHours() * 3600],
-  );
-  const r = rows[0];
-  if (!r) return null;
+type UserRow = {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  company_id: string;
+  company_name: string;
+  team_id: string | null;
+  team_name: string | null;
+  kind: "team" | "personal";
+  suspended: boolean;
+  suspended_reason: string;
+  expires_at: Date;
+  market: string | null;
+};
+
+const USER_COLUMNS = `u.id, u.email, u.name, u.role, u.company_id, c.name as company_name, u.team_id, t.name as team_name,
+            c.kind, c.suspended, c.suspended_reason, c.settings->>'market' as market`;
+
+function toCurrentUser(r: UserRow): CurrentUser {
   const isAdmin = isAdminEmail(r.email);
   return {
     id: r.id,
@@ -98,6 +90,31 @@ export async function currentUser(): Promise<CurrentUser | null> {
     sessionExpiresAt: r.expires_at.toISOString(),
     market: r.market === "pl" ? "pl" : "ua",
   };
+}
+
+export async function currentUser(): Promise<CurrentUser | null> {
+  if (!dbConfigured()) return null;
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const rows = await query<UserRow>(
+    `select ${USER_COLUMNS}, s.expires_at
+       from sessions s join users u on u.id = s.user_id join companies c on c.id = u.company_id
+       left join teams t on t.id = u.team_id
+      where s.token_hash = $1 and s.expires_at > now() and s.created_at + make_interval(secs => $2) > now() and u.active`,
+    [sha256(token), sessionHours() * 3600],
+  );
+  return rows[0] ? toCurrentUser(rows[0]) : null;
+}
+
+export async function userById(id: string): Promise<CurrentUser | null> {
+  const rows = await query<UserRow>(
+    `select ${USER_COLUMNS}, now() + interval '1 hour' as expires_at
+       from users u join companies c on c.id = u.company_id left join teams t on t.id = u.team_id
+      where u.id = $1 and u.active`,
+    [id],
+  );
+  const user = rows[0] ? toCurrentUser(rows[0]) : null;
+  return user && !user.suspended ? user : null;
 }
 
 export async function requireUser(permission?: Permission): Promise<CurrentUser | Response> {

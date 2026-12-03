@@ -177,6 +177,112 @@ create table if not exists report_files (
   primary key (report_id, idx)
 );
 
+create table if not exists clients (
+  id text primary key,
+  company_id text not null references companies(id) on delete cascade,
+  owner_id text references users(id) on delete set null,
+  name text not null,
+  phone text not null default '',
+  email text not null default '',
+  messenger text not null default '',
+  source text not null default '',
+  status text not null default 'new',
+  wish jsonb not null default '{}'::jsonb,
+  note text not null default '',
+  status_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists clients_company on clients(company_id, updated_at desc);
+create index if not exists clients_owner on clients(owner_id);
+
+create table if not exists client_events (
+  id text primary key,
+  client_id text not null references clients(id) on delete cascade,
+  company_id text not null references companies(id) on delete cascade,
+  user_id text references users(id) on delete set null,
+  author text not null default '',
+  kind text not null,
+  body text not null default '',
+  happened_at timestamptz not null default now(),
+  next_step text not null default '',
+  next_at timestamptz,
+  next_done boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists client_events_client on client_events(client_id, happened_at desc);
+create index if not exists client_events_company on client_events(company_id, happened_at desc);
+create index if not exists client_events_next on client_events(company_id, next_at) where next_done = false and next_at is not null;
+
+create table if not exists client_files (
+  id text primary key,
+  client_id text not null references clients(id) on delete cascade,
+  event_id text references client_events(id) on delete cascade,
+  name text not null,
+  media_type text not null,
+  data text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists client_files_client on client_files(client_id);
+
+alter table reports add column if not exists client_id text references clients(id) on delete set null;
+create index if not exists reports_client on reports(client_id);
+
+alter table reports add column if not exists share_token text;
+alter table reports add column if not exists share_views integer not null default 0;
+alter table reports add column if not exists share_viewed_at timestamptz;
+create unique index if not exists reports_share on reports(share_token) where share_token is not null;
+
+create table if not exists analysis_jobs (
+  report_id text primary key references reports(id) on delete cascade,
+  company_id text not null references companies(id) on delete cascade,
+  user_id text references users(id) on delete set null,
+  status text not null default 'pending',
+  error text not null default '',
+  payload jsonb,
+  attempts integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists analysis_jobs_user on analysis_jobs(user_id, updated_at desc);
+
+alter table users add column if not exists prefs jsonb not null default '{}'::jsonb;
+alter table users add column if not exists telegram_id text;
+create unique index if not exists users_telegram on users(telegram_id) where telegram_id is not null;
+
+create table if not exists telegram_links (
+  code text primary key,
+  user_id text not null references users(id) on delete cascade,
+  expires_at timestamptz not null
+);
+
+create table if not exists telegram_pending (
+  telegram_id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  body text not null default '',
+  files jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists push_subscriptions (
+  endpoint text primary key,
+  user_id text not null references users(id) on delete cascade,
+  keys jsonb not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_user on push_subscriptions(user_id);
+
+create table if not exists client_matches (
+  client_id text not null references clients(id) on delete cascade,
+  lot_key text not null,
+  lot jsonb not null,
+  seen boolean not null default false,
+  created_at timestamptz not null default now(),
+  primary key (client_id, lot_key)
+);
+
+alter table clients add column if not exists outcome jsonb;
+
 do $$
 declare t text;
 begin

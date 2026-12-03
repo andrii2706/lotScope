@@ -2,6 +2,7 @@ import { audit } from "@/lib/server/audit";
 import { requireUser } from "@/lib/server/auth";
 import { query } from "@/lib/server/db";
 import { DEFAULT_SETTINGS } from "@/lib/shared/defaults";
+import { sanitizeTemplates } from "@/lib/shared/templates";
 import { fail } from "@/lib/server/http";
 import { route } from "@/lib/server/route";
 
@@ -32,6 +33,10 @@ async function handlePUT(request: Request) {
     const value = input[key];
     if (key === "market" && value !== "ua" && value !== "pl") continue;
     if (key === "plClearance" && value !== "pl" && value !== "de" && value !== "nl") continue;
+    if (key === "messageTemplates") {
+      clean[key] = sanitizeTemplates(value);
+      continue;
+    }
     if (typeof value === typeof fallback && (typeof value !== "number" || Number.isFinite(value))) clean[key] = value;
   }
   await query("update companies set settings = $2::jsonb where id = $1", [user.companyId, JSON.stringify(clean)]);

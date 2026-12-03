@@ -1,7 +1,11 @@
-import type { LotInput, Settings } from "@/types/report";
+import type { Analysis, LotInput, Settings } from "@/types/report";
 
 export const DEFAULT_SETTINGS: Settings = {
   market: "ua",
+  messageTemplates: [],
+  goalAnalyses: 0,
+  goalContacts: 0,
+  goalDeals: 0,
   companyName: "",
   companyContact: "",
   logoDataUrl: "",
@@ -92,3 +96,30 @@ export const EMPTY_LOT: LotInput = {
 };
 
 export const MAX_PHOTOS = 20;
+
+export const PENDING_ANALYSIS: Analysis = {
+  summary: "",
+  verdict: "caution",
+  conditionScore: 0,
+  impactZone: "",
+  structuralRisk: "medium",
+  structuralRiskNote: "",
+  airbagAssessment: "unknown",
+  airbagNote: "",
+  damagedParts: [],
+  scenarios: [],
+  repairMinUsd: 0,
+  repairMaxUsd: 0,
+  redFlags: [],
+  positives: [],
+  missingViews: [],
+  inspectionChecklist: [],
+  photoNotes: [],
+  vinOnPhoto: "",
+  odometerOnPhoto: "",
+  listingConflicts: [],
+  historyProvided: false,
+  historySummary: "",
+  historyFindings: [],
+  historyMileage: "unknown",
+};

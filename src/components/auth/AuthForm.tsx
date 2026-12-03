@@ -83,7 +83,7 @@ export function AuthForm({
             <Field key={f.name} label={f.label} hint={f.hint}>
               <span className="relative block">
                 <input
-                  className="control"
+                  className="input w-full"
                   style={secret ? { paddingRight: "2.75rem" } : undefined}
                   aria-label={secret ? f.label : undefined}
                   name={f.name}
@@ -110,7 +110,7 @@ export function AuthForm({
                     aria-label={shown ? t("Сховати пароль") : t("Показати пароль")}
                     aria-pressed={shown}
                     title={shown ? t("Сховати пароль") : t("Показати пароль")}
-                    className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-[0.625rem] text-muted transition hover:text-ink"
+                    className="absolute inset-y-0 right-0 z-10 grid w-11 place-items-center rounded-r-[0.625rem] text-muted transition hover:text-ink"
                   >
                     {shown ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
                   </button>

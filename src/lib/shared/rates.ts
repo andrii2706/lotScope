@@ -1,4 +1,5 @@
 import type { Rates } from "@/types/pricing";
+import type { Settings } from "@/types/report";
 const NBU_URL = process.env.NBU_API_URL || "https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json";
 const NBP_URL = process.env.NBP_API_URL || "https://api.nbp.pl/api/exchangerates/tables/A?format=json";
 const TTL = 3 * 3600_000;
@@ -54,4 +55,25 @@ export async function currentRates(): Promise<Rates | null> {
   const rates: Rates = pl ? { ...base, usdPln: pl.usdPln, eurPln: pl.eurPln, plDate: pl.date } : { ...base, usdPln: cached?.rates.usdPln, eurPln: cached?.rates.eurPln, plDate: cached?.rates.plDate };
   cached = { at: Date.now(), rates };
   return rates;
+}
+
+export function applyRates(settings: Settings, live: Rates | null): Settings {
+  if (!settings.autoRates || !live) return settings;
+  if (settings.market === "pl") {
+    if (!live.usdPln || !live.eurPln) return settings;
+    return {
+      ...settings,
+      usdPln: Math.round(live.usdPln * 10000) / 10000,
+      eurPln: Math.round(live.eurPln * 10000) / 10000,
+      eurUsd: Math.round((live.eurPln / live.usdPln) * 1000) / 1000,
+      plnUsd: Math.round((1 / live.usdPln) * 10000) / 10000,
+    };
+  }
+  if (!live.usdUah || !live.eurUah) return settings;
+  return {
+    ...settings,
+    usdUah: Math.round(live.usdUah * 100) / 100,
+    eurUsd: Math.round((live.eurUah / live.usdUah) * 1000) / 1000,
+    plnUsd: live.plnUah ? Math.round((live.plnUah / live.usdUah) * 1000) / 1000 : settings.plnUsd,
+  };
 }

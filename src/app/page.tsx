@@ -11,16 +11,17 @@ import { LotFinder } from "@/components/analysis/LotFinder";
 import { MarketPrice } from "@/components/analysis/MarketPrice";
 import { VinDecodeButton } from "@/components/analysis/VinDecodeButton";
 import { PhotoUploader } from "@/components/analysis/PhotoUploader";
+import { ClientPicker } from "@/components/clients/ClientPicker";
 import { VinHistoryPanel } from "@/components/analysis/VinHistoryPanel";
 import { useVinHistory } from "@/lib/client/useVinHistory";
 import { Button, Field, Notice, NumberInput, PageHeader, Segmented, Select, StepCard } from "@/components/ui";
-import { EMPTY_LOT, MAX_PHOTOS } from "@/lib/shared/defaults";
+import { EMPTY_LOT, MAX_PHOTOS, PENDING_ANALYSIS } from "@/lib/shared/defaults";
 import { pricingSettings, usBuiltVin } from "@/lib/shared/calcPl";
 import { fitPhotosForAnalysis, preparePhoto } from "@/lib/client/images";
 import { useLessons } from "@/lib/client/lessons";
 import { refreshMe, useMe } from "@/lib/client/me";
 import { can } from "@/lib/shared/roles";
-import { attachHistoryDocs, getSettings, localHistoryDocs, saveReport } from "@/lib/client/store";
+import { attachHistoryDocs, deleteReport, getSettings, localHistoryDocs, saveReport } from "@/lib/client/store";
 import { userMessage, responseMessage } from "@/lib/shared/errors";
 import type { Comparables, LotLookupResponse } from "@/types/auction";
 import type { AnalyzeRequest, AnalyzeResponse, HistoryFile, LotInput, Report, AnalyzeStatus } from "@/types/report";
@@ -40,6 +41,7 @@ export default function NewAnalysisPage() {
   const [cardOpen, setCardOpen] = useState(false);
   const [history, setHistory] = useState<HistoryFile[]>([]);
   const [comparables, setComparables] = useState<Comparables | null>(null);
+  const [clientId, setClientId] = useState(() => (typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("client") ?? "").slice(0, 40)));
   const vinState = useVinHistory(lot.vin);
   const activeLessons = useLessons().filter((l) => l.active).length;
   const me = useMe();
@@ -148,6 +150,39 @@ export default function NewAnalysisPage() {
       if (body.length > MAX_REQUEST_CHARS) {
         throw new Error(t("Фото та файли історії разом завеликі для одного запиту. Приберіть кілька фото або великий PDF і спробуйте ще раз."));
       }
+      if (can(me.status === "ready" ? me.user : null, "save")) {
+        const shell = {
+          id: `tmp-${crypto.randomUUID().slice(0, 8)}`,
+          createdAt: new Date().toISOString(),
+          lot,
+          photos: photos.slice(0, STORED_PHOTOS).map((p, i) => (i === 0 ? p.cover : p.thumb)),
+          analysis: PENDING_ANALYSIS,
+          overrides: {},
+          demo: false,
+          model: "",
+          comparables,
+          historyFiles: history.map((h) => h.name),
+          vinHistory,
+          clientId: clientId || null,
+          status: "pending" as const,
+          pending: true,
+        };
+        const saved = await saveReport(shell, true);
+        if (history.length) await attachHistoryDocs(saved.id, history).catch(() => []);
+        const started = await fetch("/api/analyze/jobs", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ...payload, reportId: saved.id }),
+        });
+        const startedData = (await started.json().catch(() => null)) as { error?: string } | null;
+        if (!started.ok || startedData?.error) {
+          deleteReport(saved.id);
+          throw new Error(responseMessage("/api/analyze/jobs", started.status, startedData, t("Не вдалося запустити аналіз. Спробуйте ще раз.")));
+        }
+        void refreshMe();
+        router.push(`/report/${saved.id}`);
+        return;
+      }
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -171,6 +206,7 @@ export default function NewAnalysisPage() {
         comparables,
         historyFiles: history.map((h) => h.name),
         vinHistory,
+        clientId: clientId || null,
       };
       let saved = report;
       let notSaved = false;
@@ -222,6 +258,7 @@ export default function NewAnalysisPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
         <div className="space-y-5">
           <LotFinder onFound={applyFound} disabled={loading} />
+          {can(me.status === "ready" ? me.user : null, "clients") && <ClientPicker value={clientId} onChange={setClientId} disabled={loading} />}
 
           <StepCard
             id="step-photos"
@@ -387,7 +424,7 @@ export default function NewAnalysisPage() {
                 </Field>
                 <Field label={t("Номер лота")} className="col-span-2 sm:col-span-3">
                   <input
-                    className="control"
+                    className="input w-full"
                     value={lot.lotNumber}
                     onChange={(e) => set("lotNumber", e.target.value)}
                   />
@@ -395,7 +432,7 @@ export default function NewAnalysisPage() {
 
                 <Field label="VIN" className="col-span-2 sm:col-span-3">
                   <input
-                    className="control uppercase"
+                    className="input w-full uppercase"
                     maxLength={17}
                     value={lot.vin}
                     onChange={(e) => set("vin", e.target.value.toUpperCase())}
@@ -452,7 +489,7 @@ export default function NewAnalysisPage() {
 
                 <Field label={t("Нотатки для аналізу")} className="col-span-2 sm:col-span-6">
                   <textarea
-                    className="control min-h-24"
+                    className="textarea w-full min-h-24"
                     placeholder={t("Усе, що відомо понад картку лота: слова брокера, огляд на місці тощо.")}
                     value={lot.notes}
                     onChange={(e) => set("notes", e.target.value)}
@@ -488,7 +525,7 @@ export default function NewAnalysisPage() {
           </StepCard>
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-8 lg:self-start">
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <div className="card rise p-5">
             <p className="text-[13px] font-medium text-muted">{t("Готовність")}</p>
             <p className="mt-1 text-base font-semibold leading-tight">{hint}</p>

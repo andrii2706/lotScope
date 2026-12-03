@@ -41,7 +41,7 @@ export function Combobox({
   return (
     <div className="relative">
       <input
-        className="control"
+        className="input w-full"
         placeholder={placeholder}
         value={value}
         required={required}
@@ -84,7 +84,7 @@ export function Combobox({
         <ul
           id={`${id}-list`}
           role="listbox"
-          className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-xl border border-line2 bg-surface p-1 shadow-[var(--pop-shadow)]"
+          className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-xl"
         >
           {items.map((item, i) => (
             <li

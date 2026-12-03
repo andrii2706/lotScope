@@ -17,8 +17,26 @@ import { RunBadge } from "@/components/search/RunBadge";
 import { damageText, mileageText, titleText } from "@/lib/shared/lotText";
 import { t, localeOf } from "@/lib/shared/i18n";
 
+function filtersFromUrl(): SearchFilters {
+  if (typeof window === "undefined") return DEFAULT_SEARCH_FILTERS;
+  const p = new URLSearchParams(window.location.search);
+  const n = (k: string) => {
+    const v = Number(p.get(k));
+    return Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
+  };
+  return {
+    ...DEFAULT_SEARCH_FILTERS,
+    make: (p.get("make") ?? DEFAULT_SEARCH_FILTERS.make).slice(0, 40),
+    model: (p.get("model") ?? DEFAULT_SEARCH_FILTERS.model).slice(0, 60),
+    yearFrom: n("yearFrom") || DEFAULT_SEARCH_FILTERS.yearFrom,
+    yearTo: n("yearTo") || DEFAULT_SEARCH_FILTERS.yearTo,
+    maxMiles: n("maxMiles") || DEFAULT_SEARCH_FILTERS.maxMiles,
+  };
+}
+
 export default function SearchPage() {
-  const [filters, setFilters] = useState<SearchFilters>(DEFAULT_SEARCH_FILTERS);
+  const [filters, setFilters] = useState<SearchFilters>(filtersFromUrl);
+  const [clientId] = useState(() => (typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("client") ?? "").slice(0, 40)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<SearchResponse | null>(null);
@@ -279,7 +297,7 @@ export default function SearchPage() {
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-right text-base font-semibold tabular-nums">{lot.currentBidUsd ? usd(lot.currentBidUsd) : "—"}</td>
                           <td className="px-4 py-3 text-right">
-                            <Link href={analyzeHref(lot)} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] bg-accent px-3.5 text-sm font-semibold text-accent-ink transition hover:brightness-110">
+                            <Link href={`${analyzeHref(lot)}${clientId ? `&client=${encodeURIComponent(clientId)}` : ""}`} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] bg-accent px-3.5 text-sm font-semibold text-accent-ink transition hover:brightness-110">
                               {t("Аналіз")} <ArrowRight className="size-4" />
                             </Link>
                           </td>

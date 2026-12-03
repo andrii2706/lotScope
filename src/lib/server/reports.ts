@@ -22,6 +22,9 @@ export function rowToReport(r: ReportRow): Report {
     photos: Array.from({ length: r.photos }, (_, i) => `/api/reports/${r.id}/photo/${i}`),
     authorId: r.user_id ?? undefined,
     authorName: r.author ?? undefined,
+    clientId: r.client_id ?? null,
+    clientName: r.client_name ?? null,
+    share: r.share_token ? { token: r.share_token, views: r.share_views ?? 0, viewedAt: r.share_viewed_at ? r.share_viewed_at.toISOString() : null } : null,
     saved: true,
   };
 }

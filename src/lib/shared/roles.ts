@@ -3,12 +3,12 @@ import { L } from "./i18n.ts";
 export const ROLES: Role[] = ["superadmin", "admin", "lead", "manager", "expert", "user"];
 
 const MATRIX: Record<Role, Permission[]> = {
-  superadmin: ["console", "search", "analyze", "reports", "reportsAll", "save", "pdf", "expert", "settings"],
-  admin: ["reports", "reportsAll", "team", "activity", "settings"],
-  lead: ["search", "analyze", "reports", "save", "pdf", "team", "activity"],
-  manager: ["search", "analyze", "reports", "save", "pdf"],
+  superadmin: ["console", "search", "analyze", "reports", "reportsAll", "save", "pdf", "expert", "settings", "clients"],
+  admin: ["reports", "reportsAll", "team", "activity", "settings", "clients"],
+  lead: ["search", "analyze", "reports", "save", "pdf", "team", "activity", "clients"],
+  manager: ["search", "analyze", "reports", "save", "pdf", "activity", "clients"],
   expert: ["reports", "reportsAll", "expert"],
-  user: ["search", "analyze", "reports", "save", "pdf", "settings"],
+  user: ["search", "analyze", "reports", "save", "pdf", "settings", "activity", "clients"],
 };
 
 export function can(actor: Actor | null | undefined, permission: Permission): boolean {
@@ -32,7 +32,7 @@ export const ROLE_HINT: Record<Role, string> = L({
   superadmin: "Створює та видаляє компанії й профілі, бачить журнал дій.",
   admin: "Створює команди, призначає керівників, запрошує та видаляє людей, бачить усі звіти й дії компанії.",
   lead: "Шукає й аналізує лоти, бачить звіти та дії менеджерів своєї команди, запрошує й вимикає їх.",
-  manager: "Шукає лоти, робить аналіз, зберігає звіти та формує PDF.",
+  manager: "Шукає лоти, робить аналіз, веде клієнтів, зберігає звіти та формує PDF.",
   expert: "Перевіряє звіти й навчає AI-агента уроками.",
   user: "Шукає лоти, робить аналіз, зберігає звіти та формує PDF.",
 });
@@ -50,6 +50,10 @@ const ROUTES: [string, Permission][] = [
   ["/settings", "settings"],
   ["/team", "team"],
   ["/activity", "activity"],
+  ["/clients", "clients"],
+  ["/compare", "reports"],
+  ["/sales", "clients"],
+  ["/today", "clients"],
 ];
 
 export function routePermission(pathname: string): Permission | null {
@@ -67,6 +71,6 @@ export function homeFor(role: Role): string {
     case "expert":
       return "/expert";
     default:
-      return "/";
+      return "/today";
   }
 }

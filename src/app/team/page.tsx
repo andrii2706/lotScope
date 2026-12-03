@@ -105,7 +105,7 @@ export default function TeamPage() {
         <section className="card mb-5 p-5 sm:p-6">
           <h2 className="text-base font-semibold">{t("Команди")}</h2>
           <form noValidate onSubmit={createTeam} className="mt-3 flex flex-wrap gap-3">
-            <input className="control min-w-0 flex-1" aria-label={t("Назва нової команди")} placeholder={t("Наприклад: Львів")} value={teamName} onChange={(e) => setTeamName(e.target.value)} />
+            <input className="input w-full min-w-0 flex-1" aria-label={t("Назва нової команди")} placeholder={t("Наприклад: Львів")} value={teamName} onChange={(e) => setTeamName(e.target.value)} />
             <Button type="submit" variant="secondary">
               <Plus className="size-4" /> {t("Створити команду")}
             </Button>
@@ -154,7 +154,7 @@ export default function TeamPage() {
             <label className="w-full sm:w-72">
               <span className="mb-1.5 block text-[13px] font-medium text-ink">{t("Пошта")}</span>
               <input
-                className="control"
+                className="input w-full"
                 type="email"
                 autoComplete="off"
                 aria-invalid={error.includes(t("пошту"))}
@@ -281,7 +281,7 @@ export default function TeamPage() {
               void call("PATCH", { companyName });
             }}
           >
-            <input className="control min-w-0 flex-1" aria-label={t("Назва компанії")} value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+            <input className="input w-full min-w-0 flex-1" aria-label={t("Назва компанії")} value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
             <Button type="submit" variant="secondary" disabled={!companyName.trim() || companyName.trim() === data.companyName}>
               {t("Зберегти")}
             </Button>

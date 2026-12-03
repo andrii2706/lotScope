@@ -3,6 +3,8 @@
 import { money, moneyRange } from "@/lib/shared/calc";
 import type { CostResult } from "@/types/pricing";
 import type { CostOverrides } from "@/types/report";
+import { lineWhy, type WhyContext } from "@/lib/shared/costWhy";
+import { Info } from "lucide-react";
 import { t } from "@/lib/shared/i18n";
 
 const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)"];
@@ -55,12 +57,41 @@ export function CostTable({
   editing,
   overrides,
   onOverride,
+  why,
+  compact,
 }: {
   cost: CostResult;
   editing: boolean;
   overrides: CostOverrides;
   onOverride: (key: keyof CostOverrides, value: number | undefined) => void;
+  why?: WhyContext;
+  compact?: boolean;
 }) {
+  if (compact) {
+    return (
+      <div className="overflow-hidden rounded-xl border border-line">
+        <table className="w-full text-sm">
+          <tbody>
+            {cost.groups.map((group, i) => (
+              <tr key={group.title} className="border-b border-line">
+                <th scope="row" className="px-4 py-2.5 text-left font-semibold">
+                  <span className="inline-flex items-center gap-2">
+                    <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: SERIES[i] }} />
+                    {group.title}
+                  </span>
+                </th>
+                <td className="whitespace-nowrap px-4 py-2.5 text-right font-bold">{money(group.subtotal, cost)}</td>
+              </tr>
+            ))}
+            <tr className="bg-panel2">
+              <th scope="row" className="px-4 py-3.5 text-left text-[15px] font-semibold">{t("Разом під ключ")}</th>
+              <td className="whitespace-nowrap px-4 py-3.5 text-right text-[15px] font-semibold">{moneyRange(cost.totalMinUsd, cost.totalMaxUsd, cost)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  }
   return (
     <div className="overflow-hidden rounded-xl border border-line print:rounded-xl">
       <table className="w-full text-sm">
@@ -74,6 +105,7 @@ export function CostTable({
               editing={editing}
               overrides={overrides}
               onOverride={onOverride}
+              why={why}
             />
           ))}
           <tr className="bg-panel2">
@@ -98,6 +130,7 @@ function GroupRows({
   editing,
   overrides,
   onOverride,
+  why,
 }: {
   group: CostResult["groups"][number];
   cost: CostResult;
@@ -105,6 +138,7 @@ function GroupRows({
   editing: boolean;
   overrides: CostOverrides;
   onOverride: (key: keyof CostOverrides, value: number | undefined) => void;
+  why?: WhyContext;
 }) {
   return (
     <>
@@ -126,6 +160,15 @@ function GroupRows({
             <td className="px-4 py-2.5">
               <span className="font-semibold">{line.label}</span>
               {line.hint && <span className="block text-xs text-muted">{line.hint}</span>}
+              {why && lineWhy(line, why) && (
+                <span className="mt-0.5 flex items-center gap-1 text-[11px] text-faint">
+                  <Info aria-hidden className="size-3 shrink-0" />
+                  <span>
+                    <span className="sr-only">{t("Чому така сума:")} </span>
+                    {lineWhy(line, why)}
+                  </span>
+                </span>
+              )}
             </td>
             <td className="whitespace-nowrap px-4 py-2.5 text-right font-bold">
               {editing && key ? (
@@ -143,7 +186,7 @@ function GroupRows({
                     type="number"
                     min={0}
                     aria-label={`${line.label}, ${line.inputUsd ? "$" : cost.currency === "PLN" ? "zł" : "$"}`}
-                    className="control !min-h-9 w-28 !py-1 text-right"
+                    className="input w-full !min-h-9 w-28 !py-1 text-right"
                     value={Math.round(line.usd * factor)}
                     onChange={(e) => {
                       const v = Number(e.target.value);

@@ -35,7 +35,7 @@ Work in this order. The output schema is ordered the same way so your observatio
    - Missing key, no-start, or obvious mechanical damage (oil or coolant leaks, damaged engine or transmission).
    Any of these goes in redFlags, worded plainly.
 
-7. Estimate the repair for Ukraine. Price each part at Ukrainian independent body-shop prices in US dollars, using the labor rate, the paint price per panel and the parts preference given in the request. For each part include the part itself, labor and paint. Typical labor: bolt-on panel or bumper cover removal and refit 1 to 3 hours, door shell replacement 3 to 5 hours, pulling a sill or quarter panel 6 to 15 hours, frame work on a jig from 15 hours. Treat these as starting points and adjust to what you see. Electronics, headlights and sensors vary greatly by trim; when the exact version cannot be identified from the photos, say so in the note and widen the range rather than guessing a single version. The sum of the parts and the overall range should agree: repairMinUsd and repairMaxUsd describe the realistic range for the whole job, normally spanning the most likely scenario and partly its neighbours.
+7. Estimate the repair for Ukraine. Price each part at Ukrainian independent body-shop prices in US dollars, using the labor rate, the paint price per panel and the parts preference given in the request. For each part include the part itself, labor and paint, and list in photos the numbers of the photos where its damage is visible (leave it empty for a part you only suspect). Typical labor: bolt-on panel or bumper cover removal and refit 1 to 3 hours, door shell replacement 3 to 5 hours, pulling a sill or quarter panel 6 to 15 hours, frame work on a jig from 15 hours. Treat these as starting points and adjust to what you see. Electronics, headlights and sensors vary greatly by trim; when the exact version cannot be identified from the photos, say so in the note and widen the range rather than guessing a single version. The sum of the parts and the overall range should agree: repairMinUsd and repairMaxUsd describe the realistic range for the whole job, normally spanning the most likely scenario and partly its neighbours.
 
 8. Build two or three scenarios that differ by what is found in the areas the photos do not show, from optimistic to pessimistic, each with a total repair range and a likelihood. Exactly one scenario should be the most likely.
 
@@ -227,9 +227,10 @@ export const ANALYSIS_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["part", "action", "severity", "confidence", "costMinUsd", "costMaxUsd", "note"],
+        required: ["part", "action", "severity", "confidence", "costMinUsd", "costMaxUsd", "note", "photos"],
         properties: {
           part: { type: "string" },
+          photos: { type: "array", items: { type: "integer" }, description: "1-based indexes of the photos where this damage is visible; empty if it is not visible on any photo" },
           action: { type: "string", enum: ["replace", "repair", "paint", "inspect"] },
           severity: { type: "string", enum: ["minor", "moderate", "severe"] },
           confidence: level,

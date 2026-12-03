@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
-import "@fontsource-variable/geist";
+import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/manrope";
 import "@fontsource-variable/geist-mono";
 import "@fontsource/barlow/400.css";
 import "@fontsource/barlow/500.css";
@@ -15,6 +16,11 @@ export const metadata: Metadata = {
   title: "LotScope — оцінка лотів з аукціонів",
   description:
     "ШІ-аналіз пошкоджень за фото, оцінка ремонту та ціна під ключ для компаній, що привозять авто з аукціонів США, Канади, Європи та ОАЕ.",
+  appleWebApp: { capable: true, title: "LotScope", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0a0c0f",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

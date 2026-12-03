@@ -139,7 +139,7 @@ export function Select<T extends string>({
     }
   };
 
-  const sizes = size === "sm" ? "!min-h-9 !py-1.5 !text-sm" : "";
+  const sizes = size === "sm" ? "input-sm" : "";
 
   return (
     <div className={`relative ${className}`}>
@@ -156,7 +156,7 @@ export function Select<T extends string>({
         disabled={disabled}
         onClick={() => (open ? hide(false) : show())}
         onKeyDown={onKeyDown}
-        className={`control flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60 ${sizes}`}
+        className={`input w-full flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60 ${sizes}`}
       >
         <span className={`min-w-0 truncate ${selected ? "" : "text-faint"}`}>{selected ? selected.label : placeholder}</span>
         <ChevronDown aria-hidden className={`size-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} />
@@ -170,7 +170,7 @@ export function Select<T extends string>({
             role="listbox"
             aria-label={label}
             style={{ position: "fixed", left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight }}
-            className="z-[60] overflow-auto rounded-xl border border-line2 bg-surface p-1 text-ink shadow-[var(--pop-shadow)]"
+            className="z-[60] overflow-auto rounded-box border border-base-300 bg-base-100 p-1 text-base-content shadow-xl"
           >
             {options.map((o, i) => {
               const isSelected = o.value === value;

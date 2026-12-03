@@ -1,5 +1,5 @@
-import { Activity, FileText, Plus, Search, Settings2, ShieldCheck, Users, Wrench } from "lucide-react";
-import type { NavItem } from "@/types/ui";
+import { Activity, Contact, FileText, HandCoins, House, Plus, Search, Settings2, ShieldCheck, Users, Wrench } from "lucide-react";
+import type { NavGroup, NavItem } from "@/types/ui";
 import { L } from "@/lib/shared/i18n";
 
 export const BARE_PATHS = ["/login", "/invite", "/forgot-password", "/reset-password"];
@@ -7,15 +7,35 @@ export const BARE_PATHS = ["/login", "/invite", "/forgot-password", "/reset-pass
 export const AUTH_PHOTO = "https://images.unsplash.com/photo-1734946026733-0c31b42d970f?fm=jpg&q=70&w=1800&auto=format&fit=crop";
 
 export const NAV: NavItem[] = L([
-  { href: "/admin", label: "Консоль", icon: ShieldCheck, permission: "console" },
-  { href: "/activity", label: "Активність", icon: Activity, permission: "activity" },
-  { href: "/", label: "Новий аналіз", icon: Plus, permission: "analyze" },
-  { href: "/search", label: "Пошук лотів", icon: Search, permission: "search" },
-  { href: "/history", label: "Звіти", icon: FileText, permission: "reports" },
-  { href: "/expert", label: "Експерт СТО", icon: Wrench, permission: "expert" },
-  { href: "/team", label: "Команда", icon: Users, permission: "team" },
-  { href: "/settings", label: "Налаштування", icon: Settings2, permission: "settings" },
+  { href: "/today", label: "Сьогодні", icon: House, permission: "clients", group: "work" },
+  { href: "/clients", label: "Клієнти", icon: Contact, permission: "clients", group: "work" },
+  { href: "/", label: "Новий аналіз", icon: Plus, permission: "analyze", group: "work" },
+  { href: "/search", label: "Пошук лотів", icon: Search, permission: "search", group: "work" },
+  { href: "/history", label: "Звіти", icon: FileText, permission: "reports", group: "work" },
+  { href: "/expert", label: "Експерт СТО", icon: Wrench, permission: "expert", group: "work" },
+  { href: "/sales", label: "Продажі", icon: HandCoins, permission: "clients", group: "analytics" },
+  { href: "/activity", label: "Ефективність", icon: Activity, permission: "activity", group: "analytics" },
+  { href: "/team", label: "Команда", icon: Users, permission: "team", group: "manage" },
+  { href: "/settings", label: "Налаштування", icon: Settings2, permission: "settings", group: "manage" },
+  { href: "/admin", label: "Консоль", icon: ShieldCheck, permission: "console", group: "manage" },
 ]);
+
+export const NAV_GROUPS: { id: NavGroup; label: string }[] = L([
+  { id: "work", label: "Робота" },
+  { id: "analytics", label: "Аналітика" },
+  { id: "manage", label: "Керування" },
+]);
+
+export const EXTRA_CRUMBS: Record<string, string> = L({
+  "/compare": "Порівняння звітів",
+  "/me": "Мій профіль",
+});
+
+export const PUBLIC_PATHS = ["/r"];
+
+export function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
 
 export function isBarePath(pathname: string): boolean {
   return BARE_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -23,5 +43,5 @@ export function isBarePath(pathname: string): boolean {
 
 export function isActivePath(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
-  return pathname.startsWith(href) || (href === "/history" && pathname.startsWith("/report"));
+  return pathname === href || pathname.startsWith(`${href}/`) || (href === "/history" && (pathname.startsWith("/report/") || pathname.startsWith("/compare")));
 }

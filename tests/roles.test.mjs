@@ -37,8 +37,8 @@ test("маршрути та домашні сторінки", () => {
   assert.equal(homeFor("superadmin"), "/admin");
   assert.equal(homeFor("admin"), "/activity");
   assert.equal(homeFor("expert"), "/expert");
-  assert.equal(homeFor("manager"), "/");
-  assert.equal(homeFor("lead"), "/");
+  assert.equal(homeFor("manager"), "/today");
+  assert.equal(homeFor("lead"), "/today");
 });
 
 test("запрошення: адмін кличе керівника, керівник лише менеджера", async () => {
