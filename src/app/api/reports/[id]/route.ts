@@ -11,7 +11,7 @@ interface Ctx {
 }
 
 async function find(id: string, companyId: string) {
-  const rows = await query<{ user_id: string | null; title: string }>("select user_id, title from reports where id = $1 and company_id = $2", [id, companyId]);
+  const rows = await query<{ user_id: string | null; title: string; body: { analysis?: { repairMinUsd: number; repairMaxUsd: number } } }>("select user_id, title, body from reports where id = $1 and company_id = $2", [id, companyId]);
   return rows[0] ?? null;
 }
 
@@ -48,6 +48,31 @@ async function handlePATCH(request: Request, { params }: Ctx) {
   if (expert && !can(user, "expert")) return fail(403, "Недостатньо прав для цієї дії.");
   if (overrides && !can(user, "expert") && (row.user_id !== user.id || !can(user, "save"))) {
     return fail(403, "Змінювати розрахунок може лише автор звіту або експерт СТО.");
+  }
+      if (expert) {
+    const review = expert as { repairMinUsd?: unknown; repairMaxUsd?: unknown };
+    if (
+      typeof review.repairMinUsd !== "number" ||
+      typeof review.repairMaxUsd !== "number" ||
+      !Number.isFinite(review.repairMinUsd) ||
+      !Number.isFinite(review.repairMaxUsd)
+    ) {
+      return fail(400, "Некоректна вартість ремонту.");
+    }
+    if (review.repairMinUsd > review.repairMaxUsd) {
+      return fail(400, "Мінімальна вартість ремонту не може перевищувати максимальну.");
+    }
+  }
+  if (overrides) {
+    const amounts = overrides as { repairMinUsd?: unknown; repairMaxUsd?: unknown };
+    const min = amounts.repairMinUsd ?? row.body.analysis?.repairMinUsd;
+    const max = amounts.repairMaxUsd ?? row.body.analysis?.repairMaxUsd;
+    if (typeof min !== "number" || typeof max !== "number" || !Number.isFinite(min) || !Number.isFinite(max)) {
+      return fail(400, "Некоректна вартість ремонту.");
+    }
+    if (min > max) {
+      return fail(400, "Мінімальна вартість ремонту не може перевищувати максимальну.");
+    }
   }
   if (overrides) await query("update reports set body = jsonb_set(body, '{overrides}', $2::jsonb) where id = $1", [id, JSON.stringify(overrides)]);
   if (expert) {
