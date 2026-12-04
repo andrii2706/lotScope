@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { audit } from "./audit.ts";
+import { audit, clientAudit } from "./audit.ts";
 import { newId, userById } from "./auth.ts";
 import { clientScope, clientScopeParams, clientScopeSql, findClient } from "./clients.ts";
 import { query, tx } from "./db.ts";
@@ -178,7 +178,7 @@ async function handleCallback(cb: NonNullable<TgUpdate["callback_query"]>) {
       }
       await c.query("update clients set updated_at = now() where id = $1", [client.id]);
     });
-    await audit(user, "client_contact", client.name, "Telegram");
+    await audit(user, "client_contact", client.name, "Telegram", undefined, clientAudit(client.id, [{ field: "contact", from: "", to: "telegram" }, { field: "text", from: "", to: (pending.body || "").slice(0, 400) }, ...stored.map((f) => ({ field: "file", from: "", to: f }))]));
     return done(t("Збережено в історію клієнта <b>{v0}</b>{v1}.", { v0: escapeHtml(client.name), v1: stored.length ? t(" разом із файлами: {v0}", { v0: stored.length }) : "" }));
   });
 }

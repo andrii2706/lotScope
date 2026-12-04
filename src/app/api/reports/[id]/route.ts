@@ -1,4 +1,4 @@
-import { audit } from "@/lib/server/audit";
+import { audit, clientAudit } from "@/lib/server/audit";
 import { requireUser } from "@/lib/server/auth";
 import { query } from "@/lib/server/db";
 import { can } from "@/lib/shared/roles";
@@ -36,9 +36,10 @@ async function handlePATCH(request: Request, { params }: Ctx) {
     const wanted = text(body.clientId, 40);
     const client = wanted ? await findClient(user, wanted) : null;
     if (wanted && !client) return fail(404, "Клієнта не знайдено.");
+    const before = (await query<{ client_id: string | null }>("select client_id from reports where id = $1", [id]))[0]?.client_id ?? null;
     await query("update reports set client_id = $2 where id = $1", [id, client?.id ?? null]);
     if (client) await query("update clients set updated_at = now() where id = $1", [client.id]);
-    await audit(user, "report_client", row.title || id, client?.name ?? "");
+    await audit(user, "report_client", row.title || id, client?.name ?? "", undefined, client || before ? clientAudit(client?.id ?? before ?? "", [{ field: "report", from: client ? "" : row.title || id, to: client ? row.title || id : "" }]) : {});
     return Response.json({ ok: true, clientId: client?.id ?? null, clientName: client?.name ?? null });
   }
   const overrides = body?.overrides && typeof body.overrides === "object" ? body.overrides : null;

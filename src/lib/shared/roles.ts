@@ -3,9 +3,9 @@ import { L } from "./i18n.ts";
 export const ROLES: Role[] = ["superadmin", "admin", "lead", "manager", "expert", "user"];
 
 const MATRIX: Record<Role, Permission[]> = {
-  superadmin: ["console", "search", "analyze", "reports", "reportsAll", "save", "pdf", "expert", "settings", "clients"],
-  admin: ["reports", "reportsAll", "team", "activity", "settings", "clients"],
-  lead: ["search", "analyze", "reports", "save", "pdf", "team", "activity", "clients"],
+  superadmin: ["console", "search", "analyze", "reports", "reportsAll", "save", "pdf", "expert", "settings", "clients", "audit"],
+  admin: ["reports", "reportsAll", "team", "activity", "settings", "clients", "audit"],
+  lead: ["search", "analyze", "reports", "save", "pdf", "team", "activity", "clients", "audit"],
   manager: ["search", "analyze", "reports", "save", "pdf", "activity", "clients"],
   expert: ["reports", "reportsAll", "expert"],
   user: ["search", "analyze", "reports", "save", "pdf", "settings", "activity", "clients"],
@@ -54,6 +54,7 @@ const ROUTES: [string, Permission][] = [
   ["/compare", "reports"],
   ["/sales", "clients"],
   ["/today", "clients"],
+  ["/audit", "audit"],
 ];
 
 export function routePermission(pathname: string): Permission | null {

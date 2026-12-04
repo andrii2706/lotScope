@@ -1,4 +1,5 @@
-import { audit } from "@/lib/server/audit";
+import { audit, clientAudit } from "@/lib/server/audit";
+import { clientChanges } from "@/lib/shared/clientDiff";
 import { newId, requireUser } from "@/lib/server/auth";
 import { query, tx } from "@/lib/server/db";
 import { fail, readJson, text } from "@/lib/server/http";
@@ -122,11 +123,13 @@ async function handlePATCH(request: Request, { params }: Ctx) {
       ]);
     }
   });
-  if (outcome) await audit(user, outcome.kind === "bought" ? "client_deal" : "client_lost", client.name, outcome.kind === "bought" ? `${outcome.car}${outcome.priceUsd ? `, ${outcome.priceUsd} $` : ""}` : withLang("uk", () => LOST_REASON_LABEL[outcome.reason]));
-  else if (statusChanged) await audit(user, "client_status", client.name, withLang("uk", () => STATUS_LABEL[statusChanged as keyof typeof STATUS_LABEL]));
-  else if (ownerChanged) await audit(user, "client_owner", client.name);
-  else await audit(user, "client_update", client.name);
-  return Response.json({ client: await findClient(user, id) });
+  const after = await findClient(user, id);
+  const extra = clientAudit(id, clientChanges(client, after));
+  if (outcome) await audit(user, outcome.kind === "bought" ? "client_deal" : "client_lost", client.name, outcome.kind === "bought" ? `${outcome.car}${outcome.priceUsd ? `, ${outcome.priceUsd} $` : ""}` : withLang("uk", () => LOST_REASON_LABEL[outcome.reason]), undefined, extra);
+  else if (statusChanged) await audit(user, "client_status", client.name, withLang("uk", () => STATUS_LABEL[statusChanged as keyof typeof STATUS_LABEL]), undefined, extra);
+  else if (ownerChanged) await audit(user, "client_owner", client.name, after?.ownerName ?? "", undefined, extra);
+  else if (extra.changes?.length) await audit(user, "client_update", client.name, "", undefined, extra);
+  return Response.json({ client: after });
 }
 
 async function handleDELETE(_request: Request, { params }: Ctx) {
@@ -137,7 +140,7 @@ async function handleDELETE(_request: Request, { params }: Ctx) {
   if (!client) return Response.json({ ok: true });
   if (client.ownerId !== user.id && !canAssign(user)) return fail(403, "Видалити клієнта може його менеджер або керівник.");
   await query("delete from clients where id = $1", [id]);
-  await audit(user, "client_delete", client.name);
+  await audit(user, "client_delete", client.name, client.phone, undefined, clientAudit(id, clientChanges(client, null)));
   return Response.json({ ok: true });
 }
 

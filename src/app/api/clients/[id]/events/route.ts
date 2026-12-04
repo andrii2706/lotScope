@@ -1,4 +1,4 @@
-import { audit } from "@/lib/server/audit";
+import { audit, clientAudit } from "@/lib/server/audit";
 import { newId, requireUser } from "@/lib/server/auth";
 import { query, tx } from "@/lib/server/db";
 import { fail, readJson, text } from "@/lib/server/http";
@@ -37,7 +37,19 @@ async function handlePOST(request: Request, { params }: Ctx) {
     );
     await c.query("update clients set updated_at = now() where id = $1", [id]);
   });
-  await audit(user, "client_contact", client.name, withLang("uk", () => KIND_LABEL[kind]));
+  await audit(
+    user,
+    "client_contact",
+    client.name,
+    withLang("uk", () => KIND_LABEL[kind]),
+    undefined,
+    clientAudit(id, [
+      { field: "contact", from: "", to: kind },
+      ...(note ? [{ field: "text", from: "", to: note.slice(0, 400) }] : []),
+      ...(nextStep ? [{ field: "nextStep", from: "", to: nextStep }] : []),
+      ...(nextStep && nextAt ? [{ field: "nextAt", from: "", to: nextAt.toISOString() }] : []),
+    ]),
+  );
   return Response.json({ id: eventId });
 }
 
@@ -50,8 +62,9 @@ async function handlePATCH(request: Request, { params }: Ctx) {
   const body = await readJson<{ eventId?: unknown; done?: unknown }>(request);
   const eventId = text(body?.eventId, 40);
   if (!eventId || typeof body?.done !== "boolean") return fail(400, "Нічого змінювати.");
-  const rows = await query("update client_events set next_done = $3 where id = $1 and client_id = $2 and next_at is not null returning id", [eventId, id, body.done]);
+  const rows = await query<{ next_step: string }>("update client_events set next_done = $3 where id = $1 and client_id = $2 and next_at is not null returning next_step", [eventId, id, body.done]);
   if (!rows.length) return fail(404, "Запис не знайдено.");
+  await audit(user, "client_step", client.name, rows[0].next_step, undefined, clientAudit(id, [{ field: "nextStep", from: "", to: rows[0].next_step }, { field: "stepDone", from: String(!body.done), to: String(body.done) }]));
   return Response.json({ ok: true });
 }
 

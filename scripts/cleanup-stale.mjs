@@ -36,6 +36,7 @@ const STALE = [
   "src/components/UserMenu.tsx",
   "src/components/VinDecodeButton.tsx",
   "src/components/VinHistoryPanel.tsx",
+  "src/components/search/MoreFilters.tsx",
   "src/components/ui.tsx",
   "src/lib/api.ts",
   "src/lib/auction.ts",

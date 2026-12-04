@@ -61,33 +61,51 @@ export interface AuctionFeeBreakdown {
   hint: string;
 }
 
-export type TitleGroup = "clean" | "salvage" | "rebuilt" | "parts";
+export type TitleGroup = "clean" | "salvage" | "rebuilt" | "repairable" | "parts" | "billofsale";
 export type DriveType = "fwd" | "rwd" | "awd";
 export type GearType = "auto" | "manual";
 export type LotSort = "date" | "bid" | "year" | "miles";
+export type StartCode = "run_drive" | "starts" | "stationary" | "esp" | "unknown";
+export type VehicleKind = "car" | "suv" | "pickup" | "van" | "truck" | "moto" | "other";
+export type SaleFormat = "live" | "timed" | "buynow";
+export type KeysOption = "yes" | "no";
+export type AirbagsOption = "intact" | "deployed";
 
 export interface SearchFilters {
   make: string;
   model: string;
   yearFrom: number;
   yearTo: number;
+  auction: "all" | AuctionName;
   minMiles: number;
   maxMiles: number;
   maxBidUsd: number;
-  auction: "all" | AuctionName;
+  kinds: VehicleKind[];
+  years: number[];
+  models: string[];
+  series: string[];
   damages: string[];
   excludeDamages: string[];
   excludeFlood: boolean;
-  excludeDeployed: boolean;
-  runDriveOnly: boolean;
+  losses: string[];
+  starts: StartCode[];
+  keys: KeysOption[];
+  airbags: AirbagsOption[];
   titles: TitleGroup[];
+  titleStates: string[];
+  formats: SaleFormat[];
   withinDays: number;
+  fresh: boolean;
+  states: string[];
   location: string;
-  buyNowOnly: boolean;
   fuels: FuelType[];
   drives: DriveType[];
-  transmission: GearType | "";
-  keysOnly: boolean;
+  gears: GearType[];
+  cylinders: number[];
+  bodies: string[];
+  colors: string[];
+  acvFrom: number;
+  acvTo: number;
   sort: LotSort;
 }
 
@@ -98,22 +116,72 @@ export interface ActiveLot {
   year: number;
   make: string;
   model: string;
+  series: string;
+  vehicleType: string;
   primaryDamage: string;
   secondaryDamage: string;
+  lossType: string;
   titleType: string;
+  titleState: string;
   runStatus: string;
+  startCode: StartCode;
   airbags: string;
   odometer: number;
   location: string;
+  state: string;
   auctionDate: string;
+  listedAt: string;
+  saleFormat: Exclude<SaleFormat, "buynow"> | "";
   currentBidUsd: number;
   buyNowUsd: number;
+  acvUsd: number;
   fuel: FuelType | "";
   drive: DriveType | "";
   transmission: GearType | "";
+  cylinders: number;
+  bodyStyle: string;
+  color: string;
   keys: boolean | null;
   photo: string;
   url: string;
+}
+
+export type FacetKey =
+  | "kind"
+  | "year"
+  | "make"
+  | "model"
+  | "series"
+  | "damage"
+  | "loss"
+  | "start"
+  | "keys"
+  | "airbags"
+  | "title"
+  | "titleState"
+  | "format"
+  | "date"
+  | "state"
+  | "fuel"
+  | "drive"
+  | "gear"
+  | "cylinders"
+  | "body"
+  | "color";
+
+export interface FacetOption {
+  value: string;
+  label: string;
+  count: number;
+}
+
+export interface LotFacets {
+  options: Record<FacetKey, FacetOption[]>;
+  unknown: Partial<Record<FacetKey, number>>;
+  miles: boolean;
+  acv: boolean;
+  listed: boolean;
+  fresh: number;
 }
 
 export interface SearchResponse {

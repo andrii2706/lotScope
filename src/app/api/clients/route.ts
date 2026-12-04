@@ -1,4 +1,5 @@
-import { audit } from "@/lib/server/audit";
+import { audit, clientAudit } from "@/lib/server/audit";
+import { clientChanges } from "@/lib/shared/clientDiff";
 import { newId, requireUser } from "@/lib/server/auth";
 import { query } from "@/lib/server/db";
 import { fail, readJson } from "@/lib/server/http";
@@ -53,8 +54,9 @@ async function handlePOST(request: Request) {
       isChannel(body?.channel) ? body.channel : "",
     ],
   );
-  await audit(user, "client_create", name);
-  return Response.json({ client: await findClient(user, id) });
+  const created = await findClient(user, id);
+  await audit(user, "client_create", name, "", undefined, clientAudit(id, clientChanges(null, created)));
+  return Response.json({ client: created });
 }
 
 export const GET = route(handleGET);

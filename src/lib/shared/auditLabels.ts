@@ -43,6 +43,7 @@ export const ACTION_LABEL: Record<string, string> = L({
   client_owner: "Клієнта передано іншому менеджеру",
   client_delete: "Клієнта видалено",
   client_contact: "Контакт із клієнтом",
+  client_step: "Змінено наступний крок",
   client_file: "Додано файл клієнта",
   report_client: "Звіт прив'язано до клієнта",
   client_deal: "Клієнт купив авто",
@@ -55,3 +56,30 @@ export const ACTION_LABEL: Record<string, string> = L({
   goals: "Змінено цілі",
   demo_seed: "Створено демо-компанію",
 });
+
+export const AUDIT_GROUPS = ["clients", "reports", "team", "access", "settings"] as const;
+export type AuditGroup = (typeof AUDIT_GROUPS)[number];
+
+export const AUDIT_GROUP_LABEL: Record<AuditGroup, string> = L({
+  clients: "Клієнти",
+  reports: "Аналізи й звіти",
+  team: "Команда й доступи",
+  access: "Входи й безпека",
+  settings: "Налаштування",
+});
+
+export function auditGroupOf(action: string): AuditGroup {
+  if (action.startsWith("client_") || action === "report_client") return "clients";
+  if (action.startsWith("report_") || action.startsWith("analyze") || action === "unlock" || action === "parts_search" || action === "lesson") return "reports";
+  if (action.startsWith("invite_") || action.startsWith("user_") || action.startsWith("team_") || action === "goals") return "team";
+  if (action.startsWith("login") || action.startsWith("password") || action === "logout" || action === "telegram_link") return "access";
+  return "settings";
+}
+
+export const isAuditGroup = (v: unknown): v is AuditGroup => typeof v === "string" && (AUDIT_GROUPS as readonly string[]).includes(v);
+
+export function actionsMatching(q: string): string[] {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return [];
+  return Object.keys(ACTION_LABEL).filter((k) => ACTION_LABEL[k].toLowerCase().includes(needle));
+}

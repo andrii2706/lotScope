@@ -1,4 +1,3 @@
-
 import { DOT } from "./reportStyles";
 import { type ReactNode } from "react";
 import { TONE_TEXT } from "@/lib/shared/labels";
@@ -29,19 +28,18 @@ export function Kpi({
 }) {
   return (
     <div className="min-w-0 rounded-xl bg-panel2 px-3 py-2.5">
-      <p className="break-words text-xs font-medium text-muted">{label}</p>
-      <p className={`mt-0.5 break-words text-[17px] font-semibold tracking-tight ${tone ? TONE_TEXT[tone] : ""}`}>{value}</p>
+      <p className="truncate text-xs font-medium text-muted">{label}</p>
+      <p className={`mt-0.5 truncate text-[17px] font-semibold tracking-tight ${tone ? TONE_TEXT[tone] : ""}`}>{value}</p>
       {action ? (
         <button type="button" onClick={action} className="text-xs font-semibold text-accent-text hover:underline">
           {t("Вказати ринок")}
         </button>
       ) : (
-        <p className="break-words text-xs text-faint">{note}</p>
+        <p className="truncate text-xs text-faint">{note}</p>
       )}
     </div>
   );
 }
-
 
 export function Fact({
   icon,

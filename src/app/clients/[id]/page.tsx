@@ -13,6 +13,8 @@ import { MessageCard } from "@/components/clients/MessageComposer";
 import { ChannelStats } from "@/components/clients/ChannelStats";
 import { sourceLabel } from "@/lib/shared/sources";
 import { useMessagesSent } from "@/lib/client/message";
+import { useCan } from "@/lib/client/me";
+import { ClientHistory } from "@/components/audit/ClientHistory";
 import { ClientMatches } from "@/components/clients/ClientMatches";
 import { QuickMarks } from "@/components/clients/QuickMarks";
 import { OutcomeCard } from "@/components/clients/OutcomeCard";
@@ -34,6 +36,7 @@ export default function ClientPage() {
   const router = useRouter();
   const reports = useReports();
   const sent = useMessagesSent();
+  const canAudit = useCan("audit");
   const [data, setData] = useState<ClientDetail | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -355,6 +358,7 @@ export default function ClientPage() {
           <QuickMarks client={c} onSaved={() => void load()} />
           <MessageCard client={c} />
           <ClientMatches clientId={c.id} hasWish={Boolean(c.wish.cars.trim())} />
+          {canAudit && <ClientHistory clientId={c.id} />}
           <section className="card p-5">
             <h2 className="mb-4 font-semibold">{t("Новий запис")}</h2>
             <EventComposer clientId={c.id} onSaved={() => void load()} />

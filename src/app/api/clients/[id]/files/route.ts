@@ -1,4 +1,4 @@
-import { audit } from "@/lib/server/audit";
+import { audit, clientAudit } from "@/lib/server/audit";
 import { newId, requireUser } from "@/lib/server/auth";
 import { query } from "@/lib/server/db";
 import { fail, text } from "@/lib/server/http";
@@ -30,7 +30,7 @@ async function handlePOST(request: Request, { params }: { params: Promise<{ id: 
   if ((count[0]?.n ?? 0) >= MAX_CLIENT_FILES) return fail(409, "У клієнта вже забагато файлів. Видаліть зайві або додайте посилання в нотатку.");
   const fileId = newId();
   await query("insert into client_files (id, client_id, event_id, name, media_type, data) values ($1, $2, $3, $4, $5, $6)", [fileId, id, eventId || null, doc.name, doc.mediaType, doc.data]);
-  await audit(user, "client_file", client.name, doc.name);
+  await audit(user, "client_file", client.name, doc.name, undefined, clientAudit(id, [{ field: "file", from: "", to: doc.name }]));
   return Response.json({ file: { id: fileId, name: doc.name, mediaType: doc.mediaType, url: `/api/clients/${id}/files/${fileId}` } });
 }
 

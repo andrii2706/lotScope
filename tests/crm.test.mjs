@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { normalizeSource, sourceKey, sourceLabel, sourceRows } from "../src/lib/shared/sources.ts";
 import { messageChannels, messageLink, telegramHandle } from "../src/lib/shared/messages.ts";
 import { channelCounts, isChannel, kindOfChannel, INTERACTION_SQL } from "../src/lib/shared/clients.ts";
-import { extraFilterCount, filterLots, gearOf, driveOf, keysOf, sortLots, titleGroup } from "../src/lib/shared/search.ts";
+import { activeGroups, filterLots, gearOf, driveOf, keysOf, normalizeFilters, sortLots, titleGroup } from "../src/lib/shared/search.ts";
 
 test("client sources: ids, legacy free text and custom text", () => {
   assert.equal(sourceKey("instagram"), "instagram");
@@ -91,7 +91,7 @@ test("new search filters and sorting", () => {
     lot({ lotNumber: "b", titleType: "Clean", location: "CA - Fresno", odometer: 9000, auctionDate: "2026-12-20T15:00:00Z", currentBidUsd: 5000, buyNowUsd: 14000, keys: false, fuel: "diesel", drive: "rwd" }),
     lot({ lotNumber: "c", primaryDamage: "Burn - Engine", year: 2021, transmission: "manual" }),
   ];
-  const ids = (f) => filterLots(lots, { ...base, ...f }, false, NOW).map((l) => l.lotNumber);
+  const ids = (f) => filterLots(lots, normalizeFilters({ ...base, ...f }), false, NOW).map((l) => l.lotNumber);
   assert.deepEqual(ids({ titles: ["clean"] }), ["b"]);
   assert.deepEqual(ids({ withinDays: 3 }), ["a", "c"]);
   assert.deepEqual(ids({ location: "tx" }), ["a", "c"]);
@@ -105,5 +105,60 @@ test("new search filters and sorting", () => {
   assert.deepEqual(sortLots(lots, "bid").map((l) => l.lotNumber), ["b", "a", "c"]);
   assert.deepEqual(sortLots(lots, "year").map((l) => l.lotNumber)[0], "c");
   assert.deepEqual(sortLots(lots, "miles").map((l) => l.lotNumber)[0], "b");
-  assert.equal(extraFilterCount({ ...base, titles: ["clean"], keysOnly: true }), 2);
+  assert.deepEqual(activeGroups(normalizeFilters({ ...base, titles: ["clean"], keysOnly: true })), ["keys", "title"]);
+});
+
+import { clientChanges, changeValue, fieldLabel } from "../src/lib/shared/clientDiff.ts";
+import { actionsMatching, auditGroupOf } from "../src/lib/shared/auditLabels.ts";
+import { can } from "../src/lib/shared/roles.ts";
+
+const person = (o = {}) => ({
+  name: "Олег", phone: "+380671234567", email: "", messenger: "", source: "instagram", channel: "", note: "", status: "new", ownerName: "Ігор",
+  wish: { cars: "BMW X5", yearFrom: 2018, yearTo: 2020, budgetUsd: 30000, maxMileageKm: 0, fuel: "", transmission: "", drive: "", damage: "", deadline: "", note: "" },
+  outcome: null, ...o,
+});
+
+test("client changes list only the fields that changed, with raw values", () => {
+  const before = person();
+  const after = person({ phone: "+380501112233", status: "options", ownerName: "Марта", wish: { ...before.wish, budgetUsd: 35000, fuel: "diesel" } });
+  assert.deepEqual(clientChanges(before, after), [
+    { field: "phone", from: "+380671234567", to: "+380501112233" },
+    { field: "status", from: "new", to: "options" },
+    { field: "owner", from: "Ігор", to: "Марта" },
+    { field: "budget", from: "30000", to: "35000" },
+    { field: "fuel", from: "", to: "diesel" },
+  ]);
+  assert.deepEqual(clientChanges(before, before), []);
+  const created = clientChanges(null, before);
+  assert.ok(created.some((c) => c.field === "name" && c.from === "" && c.to === "Олег"));
+  const removed = clientChanges(before, null);
+  assert.ok(removed.every((c) => c.to === ""));
+  const deal = clientChanges(before, person({ status: "bought", outcome: { kind: "bought", car: "2019 BMW X5", reportId: null, priceUsd: 31500, at: "", note: "" } }));
+  assert.equal(deal.find((c) => c.field === "outcome").to, "bought|2019 BMW X5|31500");
+});
+
+test("change values are shown with labels", () => {
+  assert.equal(fieldLabel("status"), "Етап");
+  assert.equal(changeValue("status", "options"), "Підібрано варіанти");
+  assert.equal(changeValue("source", "referral"), "Рекомендація");
+  assert.equal(changeValue("fuel", "diesel"), "Дизель");
+  assert.equal(changeValue("budget", "35000").replace(/\s/g, " "), "35 000 $");
+  assert.equal(changeValue("years", "2018-"), "2018 – …");
+  assert.equal(changeValue("contact", "viber"), "Viber");
+  assert.equal(changeValue("outcome", "lost|price|дорого"), "Відмовився · Дорого, не вклався в бюджет · дорого");
+  assert.equal(changeValue("phone", ""), "—");
+});
+
+test("audit groups, search by action label and who may read the log", () => {
+  assert.equal(auditGroupOf("client_update"), "clients");
+  assert.equal(auditGroupOf("report_client"), "clients");
+  assert.equal(auditGroupOf("analyze"), "reports");
+  assert.equal(auditGroupOf("user_role"), "team");
+  assert.equal(auditGroupOf("login_failed"), "access");
+  assert.equal(auditGroupOf("settings"), "settings");
+  assert.ok(actionsMatching("видалено").includes("client_delete"));
+  assert.equal(can({ role: "admin" }, "audit"), true);
+  assert.equal(can({ role: "lead" }, "audit"), true);
+  assert.equal(can({ role: "manager" }, "audit"), false);
+  assert.equal(can({ role: "expert" }, "audit"), false);
 });

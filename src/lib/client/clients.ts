@@ -6,6 +6,7 @@ import { preparePhoto } from "./images.ts";
 import { t } from "../shared/i18n.ts";
 import type { ClientOutcome, ClientDetail, ClientInput, ClientsResponse, ClientStatus, ClientSummary, ClientEventKind, ClientFileMeta } from "@/types/clients";
 import type { TodayData } from "@/types/today";
+import type { AuditPage } from "@/types/admin";
 
 const MAX_PDF_BYTES = 3 * 1024 * 1024;
 
@@ -62,6 +63,14 @@ export const uploadClientFile = (id: string, file: { name: string; mediaType: st
   api<{ file: ClientFileMeta }>(`/api/clients/${id}/files`, { body: { ...file, eventId } });
 
 export const getToday = () => api<TodayData>("/api/today");
+
+export function auditQuery(f: { q?: string; user?: string; group?: string; period?: string; client?: string; before?: string }): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v) qs.set(k, v);
+  return qs.toString();
+}
+
+export const getAudit = (f: Parameters<typeof auditQuery>[0]) => api<AuditPage>(`/api/audit?${auditQuery(f)}`);
 
 export const linkReport = (reportId: string, clientId: string | null) =>
   api<{ ok: boolean; clientId: string | null; clientName: string | null }>(`/api/reports/${reportId}`, { method: "PATCH", body: { clientId } });

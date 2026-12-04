@@ -173,6 +173,17 @@ function milesWord(n: number): string {
   return plural(n, "миля", "милі", "миль");
 }
 
+export function lotsWord(n: number): string {
+  if (getLang() === "pl") {
+    const a = Math.abs(n) % 100;
+    const b = a % 10;
+    if (n === 1) return "lot";
+    if (b >= 2 && b <= 4 && !(a >= 12 && a <= 14)) return "loty";
+    return "lotów";
+  }
+  return plural(n, "лот", "лоти", "лотів");
+}
+
 export const NOT_ACTUAL_MILES = 10;
 
 const notGiven = () => t("пробіг не вказано");

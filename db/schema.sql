@@ -138,6 +138,10 @@ create table if not exists audit_log (
 create index if not exists audit_company on audit_log(company_id, created_at desc);
 create index if not exists audit_user on audit_log(user_id, created_at desc);
 create index if not exists audit_time on audit_log(created_at desc);
+alter table audit_log add column if not exists entity text not null default '';
+alter table audit_log add column if not exists entity_id text;
+alter table audit_log add column if not exists changes jsonb;
+create index if not exists audit_entity on audit_log(company_id, entity, entity_id, created_at desc);
 
 create table if not exists market_cache (
   key text primary key,

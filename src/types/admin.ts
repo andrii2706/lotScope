@@ -3,6 +3,12 @@ import type { Role } from "./auth";
 
 export type CompanyKind = "team" | "personal";
 
+export interface AuditChange {
+  field: string;
+  from: string;
+  to: string;
+}
+
 export interface AuditEntry {
   id: string;
   actor: string;
@@ -12,6 +18,17 @@ export interface AuditEntry {
   detail: string;
   created_at: string;
   company_name?: string | null;
+  entity?: string;
+  entity_id?: string | null;
+  changes?: AuditChange[] | null;
+  user_id?: string | null;
+}
+
+export interface AuditPage {
+  entries: AuditEntry[];
+  next: string | null;
+  people: { id: string; name: string }[];
+  scope: "company" | "team" | "all";
 }
 
 export interface CompanyRow {
