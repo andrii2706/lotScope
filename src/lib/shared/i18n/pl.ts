@@ -1484,6 +1484,8 @@ export const PL: Record<string, string> = {
   "Ремонт": "Naprawa",
   "Ремонт від": "Naprawa od",
   "Ремонт до": "Naprawa do",
+  "Некоректна вартість ремонту.": "Nieprawidłowy koszt naprawy.",
+  "Мінімальна вартість ремонту не може перевищувати максимальну.": "Minimalny koszt naprawy nie może przekraczać maksymalnego.",
   "Ремонт за знайденими цінами:": "Naprawa wg znalezionych cen:",
   "ремонт не прийнято": "naprawa nieodebrana",
   "Ремонт ШІ vs експерт": "Naprawa: AI vs ekspert",

@@ -56,6 +56,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
   const parts = report.analysis.damagedParts;
   const reviewed = draft.parts.filter((p) => p.agree !== null).length;
   const disagreed = draft.parts.filter((p) => p.agree === false).length;
+  const invalidRepairRange = draft.repairMinUsd > draft.repairMaxUsd;
   const canSave = Boolean(
     draft.expert.trim() && (draft.verdict || reviewed > 0 || draft.comment.trim() || draft.lesson.trim()),
   );
@@ -64,7 +65,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
   const [error, setError] = useState("");
 
   async function save() {
-    if (!canSave || saving) return;
+    if (!canSave || saving || invalidRepairRange) return;
     setSaving(true);
     setError("");
     try {
@@ -208,6 +209,11 @@ export function ExpertReviewCard({ report }: { report: Report }) {
               <Field label={t("Ремонт до")}>
                 <NumberInput value={toLocal(draft.repairMaxUsd)} onChange={(v) => set("repairMaxUsd", fromLocal(v))} suffix={sign} />
               </Field>
+              {invalidRepairRange && (
+                <p role="alert" className="col-span-2 text-xs font-semibold text-bad">
+                  {t("Мінімальна вартість ремонту не може перевищувати максимальну.")}
+                </p>
+              )}
             </div>
           </div>
           <p className="-mt-3 text-xs text-muted">
@@ -366,7 +372,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
             >
               {t("Скасувати")}
             </Button>
-            <Button disabled={!canSave || saving} onClick={save}>
+            <Button disabled={!canSave || saving || invalidRepairRange} onClick={save}>
               <Check className="size-4" /> {t("Зберегти перевірку")}
             </Button>
           </div>
