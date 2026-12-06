@@ -9,6 +9,7 @@ export function NumberInput({
   min = 0,
   suffix,
   large,
+  onInvalid,
 }: {
   value: number;
   onChange: (value: number) => void;
@@ -17,6 +18,7 @@ export function NumberInput({
   min?: number;
   suffix?: string;
   large?: boolean;
+  onInvalid?: (invalid: boolean) => void;
 }) {
   return (
     <span className="relative block">
@@ -30,7 +32,12 @@ export function NumberInput({
         placeholder={placeholder}
         onChange={(e) => {
           const next = e.target.value === "" ? 0 : Number(e.target.value);
-          onChange(Number.isFinite(next) ? next : 0);
+          if (!Number.isFinite(next) || next < Math.min(0, min)) {
+            onInvalid?.(true);
+            return;
+          }
+          onInvalid?.(false);
+          onChange(next);
         }}
       />
       {suffix && (
