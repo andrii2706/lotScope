@@ -13,7 +13,7 @@ import { MessageHost } from "@/components/clients/MessageComposer";
 import { useJobWatcher } from "@/lib/client/jobs";
 import { useDue } from "@/lib/client/due";
 import { usePwaBoot } from "@/lib/client/pwa";
-import { Notice } from "@/components/ui";
+import { Notice, Loader } from "@/components/ui";
 import { NAV, isBarePath, isPublicPath } from "@/config/navigation";
 import { refreshMe, useMe } from "@/lib/client/me";
 import { bootLang, useLang } from "@/lib/client/lang";
@@ -141,7 +141,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {t("Доступ вашої компанії до LotScope тимчасово вимкнено.")}{user.suspendedReason ? ` ${user.suspendedReason}` : ""} {t("Зверніться до адміністратора сервісу.")}
                 </p>
               </div>
-            ) : forbidden || loading || signedOut ? null : (
+            ) : loading ? (
+              <Loader />
+            ) : forbidden || signedOut ? null : (
               <Fragment key={lang}>{children}</Fragment>
             )}
           </div>

@@ -4,7 +4,7 @@ import { ArrowLeft, CarFront, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, type ReactNode } from "react";
-import { PageHeader, Select } from "@/components/ui";
+import { PageHeader, Select, Loader } from "@/components/ui";
 import { useCostSettings } from "@/lib/client/rates";
 import { useHydrated, useReports } from "@/lib/client/store";
 import { calculate, money, moneyRange, usd } from "@/lib/shared/calc";
@@ -110,7 +110,7 @@ function ComparePage() {
         />
       </div>
       {!hydrated ? (
-        <p className="text-sm text-muted">{t("Завантажую…")}</p>
+        <Loader />
       ) : items.length < 2 ? (
         <div className="card mx-auto max-w-lg px-6 py-12 text-center">
           <span className="mx-auto mb-4 grid size-12 place-items-center rounded-xl bg-panel2 text-muted">
@@ -191,7 +191,7 @@ function ComparePage() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">{t("Завантажую…")}</p>}>
+    <Suspense fallback={<Loader />}>
       <ComparePage />
     </Suspense>
   );

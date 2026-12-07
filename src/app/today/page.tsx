@@ -1,9 +1,9 @@
 "use client";
 
-import { MessageSquarePlus, Plus } from "lucide-react";
+import { ArrowRight, MessageSquarePlus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Notice } from "@/components/ui";
+import { Notice, Loader } from "@/components/ui";
 import { TodaySteps } from "@/components/today/TodaySteps";
 import { NewLots, RecentReports, StaleList } from "@/components/today/TodaySide";
 import { getToday } from "@/lib/client/clients";
@@ -111,15 +111,15 @@ export default function TodayPage() {
           </Tile>
         ) : (
           <Tile label={t("Угоди цього місяця")} value={goals ? fmtInt(goals.done.deals) : "—"}>
-            <Link href="/sales" className="font-semibold text-accent-text hover:underline">
-              {t("Продажі")} →
+            <Link href="/sales" className="inline-flex items-center gap-1 font-semibold text-accent-text hover:underline">
+              {t("Продажі")} <ArrowRight className="size-4" />
             </Link>
           </Tile>
         )}
       </section>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-        {data ? <TodaySteps steps={steps} now={now} funnel={funnel} clients={data.clients} /> : <div className="skeleton h-80 rounded-box" aria-hidden />}
+        {data ? <TodaySteps steps={steps} now={now} funnel={funnel} clients={data.clients} /> : <div className="card"><Loader /></div>}
         <div className="flex min-w-0 flex-col gap-5">
           <StaleList items={stale} />
           <RecentReports reports={mine} />

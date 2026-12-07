@@ -17,6 +17,7 @@ import {
   formatDate,
   lotTitle,
 } from "@/lib/shared/labels";
+import { PhotoCheck } from "./PhotoCheck";
 import type { CostResult } from "@/types/pricing";
 import type { Report, Settings } from "@/types/report";
 import { t, localeOf, fmtNum } from "@/lib/shared/i18n";
@@ -109,6 +110,8 @@ export function PrintReport({
           </div>
         </div>
       </section>
+
+      <PhotoCheck lot={lot} analysis={analysis} print />
 
       <section className="mt-5 grid grid-cols-[1.3fr_1fr_1fr] gap-3">
         <div className="avoid-break rounded-xl bg-ink p-4 text-on-ink">

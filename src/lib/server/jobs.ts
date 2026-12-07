@@ -33,8 +33,8 @@ export async function runJob(reportId: string): Promise<void> {
     const input = parseAnalysisInput(job.payload);
     const result = await runAnalysis(input, { companyId: job.company_id, market });
     await query(
-      `update reports set body = (body - 'status' - 'error') || jsonb_build_object('analysis', $2::jsonb, 'demo', $3::boolean, 'model', $4::text) where id = $1`,
-      [reportId, JSON.stringify(result.analysis), result.demo, result.model],
+      `update reports set body = (body - 'status' - 'error') || jsonb_build_object('analysis', $2::jsonb, 'demo', $3::boolean, 'model', $4::text, 'lot', coalesce(body->'lot', '{}'::jsonb) || $5::jsonb) where id = $1`,
+      [reportId, JSON.stringify(result.analysis), result.demo, result.model, JSON.stringify(result.lotPatch ?? {})],
     );
     await query("update analysis_jobs set status = 'done', payload = null, error = '', updated_at = now() where report_id = $1", [reportId]);
     await audit(actor, "analyze", job.title, result.demo ? "демо" : "");

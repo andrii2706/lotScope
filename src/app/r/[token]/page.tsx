@@ -15,6 +15,7 @@ import { mainRisk } from "@/lib/shared/decision";
 import { RUN_TEXT, damagesText, engineText, mileageText, titleInfo } from "@/lib/shared/lotText";
 import { fmtDate, langOf, setLang, t } from "@/lib/shared/i18n";
 import type { PublicReport } from "@/types/report";
+import { Loader } from "@/components/ui/Loader";
 
 const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)"];
 
@@ -52,7 +53,7 @@ export default function SharedReportPage() {
     };
   }, [token]);
 
-  if (state.status === "loading") return <main className="app-bg grid min-h-screen place-items-center text-sm text-muted">{t("Завантажую звіт…")}</main>;
+  if (state.status === "loading") return <main className="app-bg grid min-h-screen place-items-center"><Loader label={t("Завантажую звіт…")} /></main>;
   if (state.status === "error") {
     return (
       <main className="app-bg grid min-h-screen place-items-center px-4">

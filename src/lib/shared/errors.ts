@@ -29,7 +29,7 @@ export function statusMessage(status: number, fallback = GENERIC_MESSAGE): strin
 
 export function responseMessage(url: string, status: number, data: unknown, fallback = GENERIC_MESSAGE): string {
   const error = data && typeof data === "object" && "error" in data ? (data as { error?: unknown }).error : undefined;
-  if (typeof console !== "undefined") console.error("[LotScope]", url, status, data);
+  if (typeof console !== "undefined") (status >= 500 || status === 0 ? console.error : console.warn)("[LotScope]", url, status, data);
   if (typeof error === "string" && isUserText(error)) return tr(error);
   return statusMessage(status, fallback);
 }

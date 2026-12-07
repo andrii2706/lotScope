@@ -1,6 +1,6 @@
 "use client";
 
-import { Phone, Send } from "lucide-react";
+import { ArrowRight, Phone, Send } from "lucide-react";
 import { openMessage } from "@/lib/client/message";
 import Link from "next/link";
 import { useState } from "react";
@@ -98,8 +98,8 @@ export function TodaySteps({ steps, now, funnel, clients }: { steps: TodayStep[]
             {STATUS_LABEL[f.status]} {f.count}
           </Link>
         ))}
-        <Link href="/clients" className="link link-hover ml-auto text-sm font-semibold text-accent-text">
-          {t("Усі клієнти")} →
+        <Link href="/clients" className="link link-hover ml-auto inline-flex items-center gap-1 text-sm font-semibold text-accent-text">
+          {t("Усі клієнти")} <ArrowRight className="size-4" />
         </Link>
       </div>
     </section>

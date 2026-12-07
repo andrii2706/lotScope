@@ -117,17 +117,17 @@ export function CreateMenu({ user, fab }: { user: Me; fab?: boolean }) {
       align={fab ? "center" : "end"}
       buttonClassName={
         fab
-          ? "btn btn-secondary btn-square size-12 -translate-y-3 rounded-2xl border-0 shadow-[0_6px_16px_rgba(18,20,23,0.28)]"
+          ? "btn btn-secondary btn-square btn-fab size-12 -translate-y-3 rounded-2xl border-0 shadow-[0_6px_16px_rgba(18,20,23,0.28)]"
           : "btn btn-primary gap-2 font-semibold"
       }
       button={
         fab ? (
-          <Plus className="size-6" strokeWidth={2.4} />
+          <Plus className="size-6" />
         ) : (
           <>
-            <span aria-hidden className="text-lg leading-none">+</span>
+            <Plus className="size-4.5" />
             {t("Створити")}
-            <ChevronDown className="size-4 opacity-80" />
+            <ChevronDown className="size-4.5 opacity-80" />
           </>
         )
       }

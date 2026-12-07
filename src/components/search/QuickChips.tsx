@@ -29,7 +29,7 @@ export function QuickChips({ facets, filters, set }: { facets: LotFacets; filter
           type="button"
           aria-pressed={c.on}
           onClick={c.toggle}
-          className={`btn btn-sm gap-1.5 rounded-full font-semibold ${c.on ? "btn-neutral" : "border-base-300 bg-base-100"}`}
+          className={`btn btn-sm gap-1.5 rounded-full font-semibold ${c.on ? "border-base-content bg-base-content text-base-100 hover:bg-base-content/85" : "border-base-300 bg-base-100"}`}
         >
           {c.on && <Check className="size-3.5" aria-hidden />}
           {QUICK_LABEL[c.id]}

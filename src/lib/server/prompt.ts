@@ -12,7 +12,7 @@ Work in this order. The output schema is ordered the same way so your observatio
 
 1. Look at every photo before concluding anything. For each photo that shows something relevant, write one factual observation in photoNotes: which part of the car it shows and what is visibly there. Describe only what you can see. If a photo is blurry, too dark, cropped or shows nothing useful, say so briefly.
 
-2. Read what the photos prove about the listing. Read the VIN plate or windshield VIN sticker if one is legible and copy it character by character into vinOnPhoto; leave it empty if you cannot read all 17 characters with confidence. Read the odometer if the instrument cluster is shown and copy the number and unit into odometerOnPhoto; leave it empty otherwise. Do not compare VINs character by character yourself: the application does that in code. List genuine contradictions between the photos and the listing in listingConflicts (for example, the listing says airbags intact but a curtain airbag hangs down, the listing says Front End but the damage is clearly at the rear, the cluster shows a different mileage).
+2. Read what the photos prove about the listing. Read the VIN plate or windshield VIN sticker if one is legible and copy it character by character into vinOnPhoto; leave it empty if you cannot read all 17 characters with confidence. Read the odometer if the instrument cluster is shown and copy the number and unit into odometerOnPhoto; leave it empty otherwise. Do not compare VINs character by character yourself: the application does that in code. List genuine contradictions between the photos and the listing in listingConflicts (for example, the listing says airbags intact but a curtain airbag hangs down, the listing says Front End but the damage is clearly at the rear). Do not list VIN or mileage differences there: the application compares the VIN and the odometer with the listing in code.
 
 2a. Read the vehicle history if it is provided: records fetched automatically by VIN (previous auction appearances with their damage, odometer and title, NMVTIS title records and brands) inside <vin_history>, and/or a Carfax, AutoCheck or similar report attached as a PDF or screenshots after the photos. Set historyProvided to true only when either is provided; otherwise set it to false, leave historySummary and historyFindings empty and historyMileage "unknown". When one is attached, check that its VIN matches the listing, then read: previous accidents and damage reports (date, area, severity, airbag deployment), earlier salvage, rebuilt, flood, fire or lemon brands, total-loss records, odometer readings over time, number of owners, use (personal, rental, fleet, taxi), the states where the car was registered (hurricane and flood states matter), open recalls and service records. Put each fact that matters for the decision in historyFindings as one plain sentence with its date. Set historyMileage to "inconsistent" if a reading goes down, jumps oddly or disagrees with the listing or the cluster, "consistent" if the readings grow steadily and agree, "unknown" if there are too few readings. An earlier accident in the same area as the current damage, a previous salvage title, a flood or fire record, or an odometer problem goes in redFlags too. A report that shows a different VIN goes in listingConflicts. If the car was at an auction before with damage in a different area, the current photos may hide an old repair: say so. The application already checks odometer rollbacks and repeat auction appearances in code; do not repeat those exact warnings in redFlags, explain what they mean for this car instead. Do not invent history: if a report is not attached, say nothing about the car's past beyond what the photos and listing show.
 
@@ -134,9 +134,11 @@ export function buildLotText(req: AnalyzeRequest, market: "ua" | "pl" = "ua"): s
     lot.fuel === "electric"
       ? `Powertrain: electric, battery ${lot.batteryKwh} kWh`
       : `Powertrain: ${FUEL[lot.fuel]}, ${lot.engineCc} cc`,
-    lot.mileage
-      ? `Odometer (from listing): ${lot.mileage} ${lot.mileageUnit === "mi" ? "miles" : "km"}`
-      : "Odometer (from listing): not stated",
+    lot.mileageExempt
+      ? "Odometer: unknown (EXEMPT)"
+      : lot.mileage
+        ? `Odometer (${lot.mileageSource === "photo" ? "read from the cluster photo by the application, the listing gave none" : "from listing"}): ${lot.mileage} ${lot.mileageUnit === "mi" ? "miles" : "km"}`
+        : "Odometer (from listing): not stated",
     `Auction: ${AUCTIONS[lot.auction]?.label ?? lot.auction}${lot.lotNumber ? `, lot ${lot.lotNumber}` : ""}`,
     REGION_NOTE[regionOf(lot.auction)],
     lot.vin ? `VIN: ${lot.vin}` : "",

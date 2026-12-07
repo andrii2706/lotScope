@@ -6,6 +6,7 @@ import { normalizeAnalysis } from "./normalize.ts";
 import { ANALYSIS_SCHEMA, buildLotText, lessonsBlock, systemPrompt } from "./prompt.ts";
 import { query } from "./db.ts";
 import { vinFlags } from "../shared/vin.ts";
+import { mileagePatch, odometerFlags } from "../shared/odometer.ts";
 import { historyToText, mileageIssues, previousAuctionFlags, sanitizeHistory } from "../shared/vinhistory.ts";
 import type { AnalyzeRequest, AnalyzeResponse, HistoryFile, LotInput } from "@/types/report";
 import type { VinHistory } from "@/types/vin";
@@ -58,7 +59,29 @@ export function sanitizeLot(raw: Partial<LotInput> | undefined): LotInput | null
     notes: text(raw.notes, 1000),
     bidUsd: Math.max(0, number(raw.bidUsd)),
     marketPriceUsd: Math.max(0, number(raw.marketPriceUsd)),
+    ...photoFields(raw),
   };
+}
+
+const photoNo = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= MAX_PHOTOS ? v : 0);
+
+function photoFields(raw: Partial<LotInput>): Partial<LotInput> {
+  const out: Partial<LotInput> = {};
+  if (raw.mileageSource === "photo") {
+    out.mileageSource = "photo";
+    if (photoNo(raw.mileagePhoto)) out.mileagePhoto = photoNo(raw.mileagePhoto);
+    const listed = number(raw.mileageListed);
+    if (listed > 0 && listed < 2_000_000) {
+      out.mileageListed = Math.round(listed);
+      out.mileageListedUnit = raw.mileageListedUnit === "km" ? "km" : "mi";
+    }
+  }
+  if (raw.mileageExempt === true) out.mileageExempt = true;
+  if (raw.vinSource === "photo") {
+    out.vinSource = "photo";
+    if (photoNo(raw.vinPhoto)) out.vinPhoto = photoNo(raw.vinPhoto);
+  }
+  return out;
 }
 
 export interface AnalysisInput {
@@ -174,9 +197,10 @@ export async function runAnalysis(input: AnalysisInput, ctx: { companyId: string
   }
   analysis.redFlags = [
     ...vinFlags(lot.vin, analysis.vinOnPhoto),
+    ...odometerFlags(lot, analysis.odometerOnPhoto),
     ...(vinHistory ? [...mileageIssues(vinHistory), ...previousAuctionFlags(vinHistory, lot.lotNumber)] : []),
     ...analysis.listingConflicts,
     ...analysis.redFlags,
   ];
-  return { analysis, demo: false, model: message.model };
+  return { analysis, demo: false, model: message.model, lotPatch: mileagePatch(lot, analysis.odometerOnPhoto) };
 }

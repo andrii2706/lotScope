@@ -2,7 +2,7 @@
 
 import { CircleCheck, LoaderCircle, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button, NumberInput, Select, toast } from "@/components/ui";
+import { Button, NumberInput, Select, toast, Loader } from "@/components/ui";
 import { getClient, updateClient } from "@/lib/client/clients";
 import { closeOutcome, useOutcomeRequest, type OutcomeRequest } from "@/lib/client/outcome";
 import { useReports } from "@/lib/client/store";
@@ -104,7 +104,7 @@ function OutcomeDialog({ req }: { req: OutcomeRequest }) {
               <label className="block">
                 <span className="mb-1.5 block text-[13px] font-medium">{t("Яке авто купив")}</span>
                 {!reports ? (
-                  <p className="text-sm text-muted">{t("Завантажую…")}</p>
+                  <Loader size="sm" className="justify-start" />
                 ) : (
                   <Select
                     value={reportId}

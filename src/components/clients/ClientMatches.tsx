@@ -3,7 +3,7 @@
 import { CarFront, ExternalLink, LoaderCircle, RefreshCw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui";
+import { Button, Loader } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { refreshDue } from "@/lib/client/due";
 import { usd } from "@/lib/shared/calc";
@@ -70,7 +70,7 @@ export function ClientMatches({ clientId, hasWish }: { clientId: string; hasWish
       <p className="mb-3 text-xs text-muted">{hasWish ? t("Щоранку LotScope шукає активні лоти під запит клієнта. Нові позначено крапкою.") : t("Вкажіть марку й модель у запиті клієнта, і LotScope щоранку підбиратиме лоти.")}</p>
       {error && <p className="mb-3 text-sm text-muted">{error}</p>}
       {!matches ? (
-        <p className="text-sm text-muted">{t("Завантажую…")}</p>
+        <Loader size="sm" className="justify-start" />
       ) : matches.length === 0 ? (
         hasWish && !error && <p className="text-sm text-muted">{t("Підбору ще немає. Натисніть «Оновити».")}</p>
       ) : (

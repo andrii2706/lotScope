@@ -2,7 +2,7 @@
 
 import { Bell, BellOff, CheckCircle2, Download, LoaderCircle, Mail, Send, Smartphone } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, Notice, PageHeader, confirmDialog, toast } from "@/components/ui";
+import { Button, Notice, PageHeader, confirmDialog, toast, Loader } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { useMe } from "@/lib/client/me";
 import { currentPush, enablePush, pushSupported, useInstall } from "@/lib/client/pwa";
@@ -135,7 +135,7 @@ export default function MePage() {
         </div>
       )}
       {!data ? (
-        <p className="text-sm text-muted">{t("Завантажую…")}</p>
+        <Loader />
       ) : (
         <div className="space-y-5">
           <Section icon={<Send className="size-4" />} title="Telegram">

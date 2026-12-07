@@ -1,4 +1,5 @@
 import { splitCar } from "./clients.ts";
+import { canonicalMake, canonicalModel } from "./cars.ts";
 import { NO_FILTERS } from "./search.ts";
 import type { ActiveLot, DriveType, SearchFilters } from "@/types/auction";
 import type { FuelType } from "@/types/report";
@@ -12,8 +13,8 @@ export function wishFilters(wish: ClientWish): SearchFilters | null {
   if (!make) return null;
   return {
     ...NO_FILTERS,
-    make,
-    model,
+    make: canonicalMake(make),
+    model: canonicalModel(make, model),
     yearFrom: wish.yearFrom,
     yearTo: wish.yearTo,
     maxMiles: wish.maxMileageKm ? Math.round(wish.maxMileageKm / 1.609344) : 0,

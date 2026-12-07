@@ -88,3 +88,18 @@ test("лот без дати аукціону лишається активни�
   const { active } = splitResults({ data: [item] }, NOW);
   assert.equal(active.length, 1);
 });
+
+test("марка й модель без різниці великими чи малими літерами", async () => {
+  const { canonicalMake, canonicalModel } = await import("../src/lib/shared/cars.ts");
+  const { normalizeFilters, modelMatches } = await import("../src/lib/shared/search.ts");
+  assert.equal(canonicalMake("alfa romeo"), "Alfa Romeo");
+  assert.equal(canonicalMake("ALFA ROMEO"), "Alfa Romeo");
+  assert.equal(canonicalMake("mercedes benz"), "Mercedes-Benz");
+  assert.equal(canonicalModel("alfa romeo", "GIULIA"), "Giulia");
+  assert.equal(canonicalModel("bmw", "x5"), "X5");
+  assert.equal(canonicalModel("BMW", "330i GT"), "330i GT");
+  const f = normalizeFilters({ make: "bmw", model: "3 series" });
+  assert.equal(f.make, "BMW");
+  assert.equal(f.model, "3 Series");
+  assert.equal(modelMatches("GIULIA TI", "giulia"), true);
+});

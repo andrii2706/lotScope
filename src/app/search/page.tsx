@@ -2,7 +2,8 @@
 
 import { AUCTIONS, SEARCHABLE } from "@/lib/shared/auctions";
 import { Combobox } from "@/components/ui/Combobox";
-import { MAKES, modelsFor } from "@/lib/shared/cars";
+import { canonicalMake, canonicalModel } from "@/lib/shared/cars";
+import { useMakes, useModels } from "@/lib/client/cars";
 import { LoaderCircle, Search, SlidersHorizontal } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Button, Field, Notice, NumberInput, OutLink, PageHeader, Select } from "@/components/ui";
@@ -55,11 +56,16 @@ export default function SearchPage() {
   const last = useRef<{ filters: SearchFilters; loose: boolean }>({ filters: DEFAULT_SEARCH_FILTERS, loose: false });
 
   const set = <K extends keyof SearchFilters>(key: K, value: SearchFilters[K]) => setFilters((prev) => ({ ...prev, [key]: value }));
+  const makes = useMakes();
+  const models = useModels(filters.make, makes, filters.yearFrom, filters.yearTo);
 
   async function search(e?: React.FormEvent, next = filters) {
     e?.preventDefault();
     if (!next.make.trim() || busy) return;
-    last.current = { filters: { ...next }, loose: false };
+    const make = canonicalMake(next.make);
+    const fixed = { ...next, make, model: canonicalModel(make, next.model) };
+    if (fixed.make !== next.make || fixed.model !== next.model) setFilters((prev) => ({ ...prev, make: fixed.make, model: fixed.model }));
+    last.current = { filters: fixed, loose: false };
     await load(1);
   }
 
@@ -129,10 +135,10 @@ export default function SearchPage() {
       <form onSubmit={search} noValidate className="card rise p-4 sm:p-5">
         <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3 lg:grid-cols-[1.3fr_1.3fr_0.8fr_0.8fr_1.3fr_1fr_auto]">
           <Field label={t("Марка")} required>
-            <Combobox options={MAKES} placeholder="BMW" value={filters.make} onChange={(v) => set("make", v)} />
+            <Combobox options={makes} minChars={0} placeholder="BMW" value={filters.make} onChange={(v) => set("make", v)} />
           </Field>
           <Field label={t("Модель")}>
-            <Combobox options={modelsFor(filters.make)} placeholder="3 Series" value={filters.model} onChange={(v) => set("model", v)} />
+            <Combobox options={models} minChars={0} placeholder={models[0] ?? "3 Series"} value={filters.model} onChange={(v) => set("model", v)} />
           </Field>
           <Field label={t("Рік від")}>
             <NumberInput value={filters.yearFrom} onChange={(v) => set("yearFrom", Math.round(v))} placeholder="2018" />
@@ -258,7 +264,7 @@ export default function SearchPage() {
                         role="radio"
                         aria-checked={view === v}
                         onClick={() => setLocalPref(SEARCH_VIEW_KEY, v)}
-                        className={`btn join-item btn-sm ${view === v ? "btn-neutral" : "border-base-300 bg-base-100 font-medium"}`}
+                        className={`btn join-item btn-sm ${view === v ? "border-base-content bg-base-content text-base-100 hover:bg-base-content/85" : "border-base-300 bg-base-100 font-medium"}`}
                       >
                         {v === "rows" ? t("Рядки") : t("Картки")}
                       </button>
