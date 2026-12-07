@@ -3,6 +3,7 @@ import { AUCTIONS, auctionFromProvider, auctionLotUrl } from "./auctions.ts";
 import type { ActiveLot, AirbagsOption, AuctionName, DriveType, FacetKey, GearType, LotSort, PriceStats, SaleFormat, SearchFilters, StartCode, TitleGroup, VehicleKind } from "@/types/auction";
 import type { FuelType } from "@/types/report";
 import { t } from "./i18n.ts";
+import { canonicalMake, canonicalModel } from "./cars.ts";
 
 export const HEAVY_DAMAGES = ["Burn", "Rollover", "Biohazard", "Vandalism", "Mechanical", "Undercarriage", "Frame Damage", "Stripped"];
 
@@ -419,8 +420,8 @@ export function normalizeFilters(input: unknown, auctions: readonly AuctionName[
   if ((raw.transmission === "auto" || raw.transmission === "manual") && !gears.includes(raw.transmission)) gears.push(raw.transmission);
   const sort = raw.sort === "bid" || raw.sort === "year" || raw.sort === "miles" ? raw.sort : "date";
   return {
-    make: text(raw.make).slice(0, 40),
-    model: text(raw.model).slice(0, 60),
+    make: canonicalMake(text(raw.make).slice(0, 40)),
+    model: canonicalModel(text(raw.make), text(raw.model).slice(0, 60)),
     yearFrom,
     yearTo,
     auction: auctions.find((a) => a === raw.auction) ?? "all",

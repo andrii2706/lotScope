@@ -7,6 +7,7 @@ import { getAudit } from "@/lib/client/clients";
 import { userMessage } from "@/lib/shared/errors";
 import { t } from "@/lib/shared/i18n";
 import type { AuditEntry } from "@/types/admin";
+import { Loader } from "@/components/ui/Loader";
 
 export function ClientHistory({ clientId }: { clientId: string }) {
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
@@ -34,7 +35,7 @@ export function ClientHistory({ clientId }: { clientId: string }) {
       </button>
       {open && (
         <div className="border-t border-base-300">
-          {error ? <p className="px-5 py-4 text-sm text-error">{error}</p> : entries ? <AuditFeed entries={entries} linkClients={false} /> : <div className="skeleton h-32 rounded-none" />}
+          {error ? <p className="px-5 py-4 text-sm text-error">{error}</p> : entries ? <AuditFeed entries={entries} linkClients={false} /> : <Loader size="md" />}
         </div>
       )}
     </section>

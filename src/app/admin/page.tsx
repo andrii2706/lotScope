@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Notice, PageHeader, Segmented } from "@/components/ui";
+import { Notice, PageHeader, Segmented, Loader } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { userMessage } from "@/lib/shared/errors";
 import type { AdminOverview } from "@/types/admin";
@@ -50,7 +50,7 @@ export default function AdminPage() {
       </Notice>
     );
   }
-  if (!data) return <p className="text-sm text-muted">{t("Завантажую…")}</p>;
+  if (!data) return <Loader />;
   const item = data.totals;
 
   return (

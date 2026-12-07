@@ -2,7 +2,7 @@
 
 import { MessageSquarePlus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button, Select, toast } from "@/components/ui";
+import { Button, Select, toast, Loader } from "@/components/ui";
 import { EventComposer } from "@/components/clients/EventComposer";
 import { listClients } from "@/lib/client/clients";
 import { closeQuickContact, openQuickContact, quickContactPreset, useQuickContactOpen } from "@/lib/client/quickContact";
@@ -55,7 +55,7 @@ function QuickContactPanel() {
           </button>
         </div>
         {!clients ? (
-          <p className="text-sm text-muted">{t("Завантажую…")}</p>
+          <Loader size="sm" className="justify-start" />
         ) : clients.length === 0 ? (
           <p className="text-sm text-muted">{t("Спершу додайте клієнта на сторінці «Клієнти».")}</p>
         ) : (

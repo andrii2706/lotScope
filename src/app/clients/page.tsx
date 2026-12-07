@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarClock, Columns3, List, MessageSquarePlus, Plus, Search, Send } from "lucide-react";
+import { ArrowRight, CalendarClock, Columns3, List, MessageSquarePlus, Plus, Search, Send } from "lucide-react";
 import { ContactBadge } from "@/components/clients/ContactBadge";
 import { ClientBoard } from "@/components/clients/ClientBoard";
 import { ClientPreview } from "@/components/clients/ClientPreview";
@@ -15,7 +15,7 @@ import { LOST_REASON_LABEL } from "@/lib/shared/outcome";
 import { usd } from "@/lib/shared/calc";
 import { setLocalPref, useLocalPref } from "@/lib/client/localPref";
 import { useEffect, useMemo, useState } from "react";
-import { Button, Notice, PageHeader, Select } from "@/components/ui";
+import { Button, Notice, PageHeader, Select, Loader } from "@/components/ui";
 import { StatusPill } from "@/components/clients/StatusPill";
 import { listClients, updateClient } from "@/lib/client/clients";
 import { toast } from "@/components/ui";
@@ -227,7 +227,7 @@ export default function ClientsPage() {
       </section>
 
       {!data ? (
-        <p className="text-sm text-muted">{t("Завантажую…")}</p>
+        <Loader />
       ) : board ? (
         <ClientBoard clients={clients} onMove={(id, next) => void move(id, next)} />
       ) : clients.length === 0 ? (
@@ -276,7 +276,7 @@ export default function ClientsPage() {
                         {c.wish.budgetUsd ? `${t("до")} ${fmtInt(c.wish.budgetUsd)} $ · ` : ""}
                         {t("звітів")}: {c.reports}
                       </span>
-                      {c.nextStep && !c.outcome && <span className={`hidden truncate text-xs xl:block ${late ? "font-semibold text-bad" : "text-muted"}`}>→ {c.nextStep}</span>}
+                      {c.nextStep && !c.outcome && <span className={`hidden truncate text-xs xl:block ${late ? "font-semibold text-bad" : "text-muted"}`}><ArrowRight className="mr-1 inline size-3.5 align-[-2px]" />{c.nextStep}</span>}
                     </span>
                     <span className="min-w-0 text-sm sm:text-right xl:hidden">
                       {c.outcome?.kind === "bought" ? (

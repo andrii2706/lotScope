@@ -3,7 +3,7 @@
 import { ArrowRight, Check, FileText, Mail, MessageSquareText, MessageCircle, MessageSquarePlus, Phone, Search, Send } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { toast } from "@/components/ui";
+import { toast, Loader } from "@/components/ui";
 import { ContactBadge } from "@/components/clients/ContactBadge";
 import { QuickMarks } from "@/components/clients/QuickMarks";
 import { StatusPill } from "@/components/clients/StatusPill";
@@ -51,7 +51,7 @@ export function ClientPreview({ clientId, version, onMove, onChanged }: { client
   };
 
   if (error) return <div role="alert" className="alert alert-error alert-soft text-sm">{error}</div>;
-  if (!data || data.client.id !== clientId) return <div className="skeleton h-[32rem] rounded-box" aria-busy="true" aria-label={t("Завантажую клієнта…")} />;
+  if (!data || data.client.id !== clientId) return <div className="card"><Loader label={t("Завантажую клієнта…")} /></div>;
 
   const c = data.client;
   const links = contactLinks(c);

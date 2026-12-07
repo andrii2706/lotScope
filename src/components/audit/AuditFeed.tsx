@@ -10,11 +10,11 @@ import type { AuditEntry } from "@/types/admin";
 import type { Role } from "@/types/auth";
 
 const GROUP_BADGE: Record<AuditGroup, string> = {
-  clients: "badge-info",
-  reports: "badge-primary",
-  team: "badge-warning",
-  access: "badge-neutral",
-  settings: "badge-secondary",
+  clients: "border-info/30 bg-info/15 text-info",
+  reports: "border-primary/30 bg-primary/15 text-accent-text",
+  team: "border-warning/30 bg-warning/15 text-warning",
+  access: "border-base-content/15 bg-base-content/10 text-base-content",
+  settings: "border-secondary/40 bg-secondary/15 text-base-content",
 };
 
 const when = (v: string) => fmtDateTime(v, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -65,7 +65,7 @@ export function AuditFeed({ entries, showCompany = false, linkClients = true }: 
               <span className="w-32 shrink-0 pt-0.5 text-xs tabular-nums text-muted">{when(e.created_at)}</span>
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                  <span className={`badge badge-soft badge-sm font-semibold ${GROUP_BADGE[group]}`}>{ACTION_LABEL[e.action] ?? e.action}</span>
+                  <span className={`badge badge-sm border font-semibold ${GROUP_BADGE[group]}`}>{ACTION_LABEL[e.action] ?? e.action}</span>
                   {e.target &&
                     (linkClients && e.entity === "client" && e.entity_id && !deleted ? (
                       <Link href={`/clients/${e.entity_id}`} className="link link-hover font-semibold">

@@ -20,7 +20,7 @@ import { ExpertReviewCard } from "@/components/report/ExpertReviewCard";
 import { HistoryMarket } from "@/components/report/HistoryMarket";
 import { PrintReport } from "@/components/report/PrintReport";
 import { ScoreRing } from "@/components/report/ScoreRing";
-import { Button, Notice } from "@/components/ui";
+import { Button, Notice, Loader } from "@/components/ui";
 import { calculate, currencySign, money, moneyRange, usd } from "@/lib/shared/calc";
 import { useCan, useMe } from "@/lib/client/me";
 import { AIRBAG, LEVEL, LEVEL_TONE, LIKELIHOOD, TONE_BG, TONE_TEXT, VERDICT, lotTitle } from "@/lib/shared/labels";
@@ -65,7 +65,7 @@ export default function ReportPage() {
   const report = reports.find((r) => r.id === id);
   useCrumbTitle(report ? lotTitle(report.lot) : null);
 
-  if (!hydrated) return <p className="text-sm text-muted">{t("Завантажую звіт…")}</p>;
+  if (!hydrated) return <Loader label={t("Завантажую звіт…")} />;
   if (!report) {
     return (
       <div className="card mx-auto max-w-md p-8 text-center">

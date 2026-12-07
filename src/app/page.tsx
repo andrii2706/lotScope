@@ -2,7 +2,7 @@
 
 import { AUCTIONS, AUCTION_NAMES, isEuPlant, regionOf } from "@/lib/shared/auctions";
 import { Combobox } from "@/components/ui/Combobox";
-import { MAKES, modelsFor } from "@/lib/shared/cars";
+import { useMakes, useModels } from "@/lib/client/cars";
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -73,6 +73,8 @@ export default function NewAnalysisPage() {
   const set = <K extends keyof LotInput>(key: K, value: LotInput[K]) =>
     setLot((prev) => ({ ...prev, [key]: value }));
 
+  const makes = useMakes();
+  const models = useModels(lot.make, makes, lot.year, lot.year);
   const [kept, setKept] = useState<string[]>([]);
   const [askMileage, setAskMileage] = useState(false);
   const [peek, setPeek] = useState<number | null>(null);
@@ -337,10 +339,10 @@ export default function NewAnalysisPage() {
           >
             <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-6">
               <Field label={t("Марка")} required className="sm:col-span-2">
-                <Combobox options={MAKES} placeholder="BMW" value={lot.make} onChange={(v) => set("make", v)} />
+                <Combobox options={makes} minChars={0} placeholder="BMW" value={lot.make} onChange={(v) => set("make", v)} />
               </Field>
               <Field label={t("Модель")} required className="sm:col-span-3">
-                <Combobox options={modelsFor(lot.make)} placeholder="330i Gran Turismo xDrive" value={lot.model} onChange={(v) => set("model", v)} />
+                <Combobox options={models} minChars={0} placeholder="330i Gran Turismo xDrive" value={lot.model} onChange={(v) => set("model", v)} />
               </Field>
               <Field label={t("Рік")} required className="col-span-2 sm:col-span-1">
                 <NumberInput value={lot.year} onChange={(v) => set("year", Math.round(v))} min={1980} />

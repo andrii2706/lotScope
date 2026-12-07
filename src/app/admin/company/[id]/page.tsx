@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Notice, PageHeader, Select, confirmDialog } from "@/components/ui";
+import { Button, Notice, PageHeader, Select, confirmDialog, Loader } from "@/components/ui";
 import { ArrowLeft, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -70,7 +70,7 @@ export default function CompanyPage() {
       </Notice>
     );
   }
-  if (!d) return <p className="text-sm text-muted">{t("Завантажую…")}</p>;
+  if (!d) return <Loader />;
   const c = d.company;
   const team = c.kind === "team";
 

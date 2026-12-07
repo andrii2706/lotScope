@@ -2,7 +2,7 @@
 
 import { useCostSettings } from "@/lib/client/rates";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Download, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Download, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AuditList } from "@/components/admin/AuditList";
 import { LineChart } from "@/components/stats/LineChart";
@@ -10,7 +10,7 @@ import { BarList } from "@/components/stats/BarList";
 import { GoalsPanel } from "@/components/stats/GoalsPanel";
 import { AccuracyPanel } from "@/components/stats/AccuracyPanel";
 import { stamp, VERDICT, TONE_TEXT, formatDate, lotTitle } from "@/lib/shared/labels";
-import { Button, Notice, PageHeader, Segmented, Select } from "@/components/ui";
+import { Button, Notice, PageHeader, Segmented, Select, Loader } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { calculate, moneyRange } from "@/lib/shared/calc";
 import { ROLE_LABEL } from "@/lib/shared/roles";
@@ -240,8 +240,8 @@ export default function ActivityPage() {
             {t("(покупки / нові клієнти)")}
           </p>
           <BarList empty={t("Клієнтів ще немає.")} items={CLIENT_STATUSES.map((s) => ({ key: s, label: STATUS_LABEL[s], value: data?.funnel[s] ?? 0 }))} />
-          <Link href="/clients" className="mt-4 inline-block text-sm font-bold text-accent-text hover:underline">
-            {t("Усі клієнти")} →
+          <Link href="/clients" className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-accent-text hover:underline">
+            {t("Усі клієнти")} <ArrowRight className="size-4" />
           </Link>
         </div>
         {scope !== "self" ? (
@@ -401,7 +401,7 @@ export default function ActivityPage() {
 
       <h2 className="mb-3 text-lg font-semibold">{user ? t("Звіти вибраної людини") : scope === "self" ? t("Мої звіти") : t("Звіти")}</h2>
       {!hydrated ? (
-        <p className="mb-6 text-sm text-muted">{t("Завантажую…")}</p>
+        <Loader className="mb-6" />
       ) : visibleReports.length === 0 ? (
         <p className="mb-6 text-sm text-muted">{t("Звітів немає.")}</p>
       ) : (
@@ -431,7 +431,7 @@ export default function ActivityPage() {
       )}
 
       <h2 className="mb-3 text-lg font-semibold">{t("Журнал подій")}</h2>
-      <div className="card overflow-hidden">{data ? <AuditList entries={data.log} /> : <p className="p-5 text-sm text-muted">{t("Завантажую…")}</p>}</div>
+      <div className="card overflow-hidden">{data ? <AuditList entries={data.log} /> : <Loader />}</div>
     </div>
   );
 }

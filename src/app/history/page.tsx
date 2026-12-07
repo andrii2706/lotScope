@@ -1,7 +1,7 @@
 "use client";
 
 import { useCostSettings } from "@/lib/client/rates";
-import { confirmDialog, PageHeader } from "@/components/ui";
+import { confirmDialog, PageHeader, Loader } from "@/components/ui";
 import { CarFront, Columns3, LoaderCircle, Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Onboarding } from "@/components/layout/Onboarding";
@@ -115,7 +115,7 @@ export default function HistoryPage() {
       {hydrated && <Onboarding />}
 
       {!hydrated ? (
-        <p className="text-sm text-muted">{t("Завантажую…")}</p>
+        <Loader />
       ) : reports.length === 0 ? (
         <div className="card mx-auto max-w-lg px-6 py-14 text-center">
           <span className="mx-auto mb-5 grid size-12 place-items-center rounded-xl bg-panel2 text-muted">
