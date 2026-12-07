@@ -33,7 +33,7 @@ workspace, the company's own rates, and a report under the company's brand.
 A working MVP. Verified:
 
 - build, lint and type check pass;
-- tests pass (`npm test`): calculations (Ukrainian and Polish), clients and performance stats, Polish dictionary coverage, Polish prompt and mail, VIN checks, lot query parsing, provider mapping, lot search and search facets, VIN history, roles, password hashing, reset and invite mail, DB SSL config and history file validation;
+- tests pass (`npm test`): calculations (Ukrainian and Polish), clients and performance stats, Polish dictionary coverage, Polish prompt and mail, VIN checks, lot query parsing, provider mapping, lot search and search facets, odometer and VIN from photos, VIN history, roles, password hashing, reset and invite mail, DB SSL config and history file validation;
 - the full flow in a browser on desktop and phone: form → analysis → report → editing
   amounts → print to PDF → history → settings;
 - real AI analysis with an API key works: the first real lot (2018 BMW 330i GT xDrive,
@@ -95,6 +95,7 @@ not read the template). Restart the server after changing it.
 | `RESEND_API_KEY`, `MAIL_FROM` | for invite and password reset mail | Resend key and sender from a verified domain. Without them no mail is sent; in development the reset link is logged to the server console. |
 | `MAIL_REPLY_TO` | no | Reply-To for system mail (a shared support mailbox, never a personal one). Without it the footer says the mail is automatic and needs no reply. |
 | `RESEND_API_URL` | no | Resend base URL, for tests. |
+| `ANTHROPIC_READ_MODEL` | no | Cheap model that reads the odometer and VIN from the photos right after upload (`/api/analyze/read`), defaults to `claude-haiku-4-5`; on a 404 the server falls back to `ANTHROPIC_MODEL`. |
 | `ANTHROPIC_PARTS_MODEL` | no | Model for the parts price search (web search must be enabled for the org). |
 | `CRON_SECRET` | for the daily job | Vercel sends it as `Authorization: Bearer …` to `/api/cron/daily` (schedule in `vercel.json`, once a day ≈ 8:30 Kyiv). Without it the job answers 403. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | for the Telegram bot | Bot from @BotFather. After deploy run `npm run telegram:webhook` (needs `APP_URL` on https) to register `/api/telegram/webhook` with the secret. Without them the "Підключити Telegram" button says the bot is not configured. `TELEGRAM_API_URL` overrides the API for tests. |
@@ -132,17 +133,17 @@ src/components/
   layout/                    AppShell (session guard, theme vars, language key), LangSwitch, Sidebar, MobileNav, NavList (with skeleton), UserBlock, AuthLayout, Logo, Copyright
   ui/                        Button, Card, Field, NumberInput, Notice, PageHeader, Segmented, Select, StepCard, StatTile, Combobox, ConfirmDialog, Lightbox, OutLink; index.ts re-exports them
   auth/                      AuthForm, GoogleButton
-  analysis/                  LotFinder, PhotoUploader, HistoryUploader, VinHistoryPanel, VinDecodeButton, MarketPrice
-  report/                    CostTable, PrintReport, ScoreRing, ExpertReviewCard, HistoryMarket, HistoryDocs, PartsPrices, ReportBlocks (Block, Kpi, Fact, ListBlock, EditField), reportStyles
+  analysis/                  LotFinder, PhotoUploader (read marks), PhotoReadPanel (PhotoNo, MileageMissing, MileageAsk), HistoryUploader, VinHistoryPanel, VinDecodeButton, MarketPrice
+  report/                    CostTable, PrintReport, PhotoCheck, ScoreRing, ExpertReviewCard, HistoryMarket, HistoryDocs, PartsPrices, ReportBlocks (Block, Kpi, Fact, ListBlock, EditField), reportStyles
   admin/                     AuditList, AdminLog, CompanyTable, CreateCompany
   clients/                   ClientFields, ClientPicker (form), ReportClient (report header), EventComposer, Timeline, StatusPill
   stats/                     LineChart (SVG, hover tooltip, --series-1..3), BarList
   search/                    FilterPanel ("Уточнити": FacetSection + CheckList), QuickChips, ActiveChips, LotRows, LotCards, LotParts, StartStatus, RunBadge, ClientChip, summary (section values for headers and chips)
 src/config/                  brand (copyright owner and start year), features (FEATURES switches), navigation (NAV, auth pages, photo), analysis (form options, loading stages), settings (sections, region rows, accents), search (default filters, facet section order and labels, quick chips, view/unit pref keys), auth (Google error texts)
 src/types/                   report (LotInput, Analysis, Settings, Report…), auction, vin, pricing, auth (Role, Permission, CurrentUser, Me…), admin, team (incl. ActivityData, MemberStats), clients, system, ui
-src/lib/server/              clients (scope, CLIENT_SELECT, owners), auth, db, dbssl, dberror, schema, route, http (fail/readJson/text), scope, members, audit, superadmin, google, password, mail, provider, autoria, reports, prompt, normalize, demo
-src/lib/client/              lang (useLang, rememberLang, bootLang), clients (API calls, fileToUpload), dates, pdf, api, me, store, rates (useRates/useCostSettings), lessons, theme, images, useVinHistory, navigation (safeNext)
-src/lib/shared/              i18n (t, L, tk, withLang, formats) + i18n/pl.ts (Polish dictionary), clients (statuses, wish, contact links), stats (periods, buckets, metrics, signals), calc, calcPl, auctionFees, auctions, auction, search, facets, lots, vin, vinDecode, vinhistory, partsPricing, rates, autoriaMatch, roles, labels, auditLabels, errors, defaults, cars, color, lessons, overrides, expertStats, time, copyright, lotText
+src/lib/server/              clients (scope, CLIENT_SELECT, owners), auth, db, dbssl, dberror, schema, route, http (fail/readJson/text), scope, members, audit, superadmin, google, password, mail, provider, autoria, reports, prompt, normalize, demo, photoRead
+src/lib/client/              lang (useLang, rememberLang, bootLang), clients (API calls, fileToUpload), dates, pdf, api, me, store, rates (useRates/useCostSettings), lessons, theme, images, photoRead (usePhotoReading), useVinHistory, navigation (safeNext)
+src/lib/shared/              i18n (t, L, tk, withLang, formats) + i18n/pl.ts (Polish dictionary), clients (statuses, wish, contact links), stats (periods, buckets, metrics, signals), calc, calcPl, auctionFees, auctions, auction, search, facets, lots, vin, vinDecode, vinhistory, partsPricing, odometer, rates, autoriaMatch, roles, labels, auditLabels, errors, defaults, cars, color, lessons, overrides, expertStats, time, copyright, lotText
 src/proxy.ts                 redirects pages without a session cookie to /login
 tests/*.test.mjs             node:test suites importing src/lib/shared and src/lib/server files directly
 db/schema.sql                database schema; scripts/migrate.mjs and lib/server/schema.ts apply it
@@ -168,6 +169,14 @@ Background mode (users with `save`): the form first saves a report shell with `p
 7. The client saves the `Report` through `POST /api/reports` when the user has the `save` permission (otherwise it stays in memory as `tmp-…`, `saved: false`) and navigates to `/report/[id]`.
 
 The API key lives only on the server and never reaches the browser.
+
+### Odometer and VIN from the photos
+
+A listing often has no mileage while a photo shows the cluster (mocks: Design "LotScope — новий UI", boards 19–20).
+
+- Right after upload (`usePhotoReading` in `lib/client/photoRead.ts`, 1.2 s after the photo set stops changing, once per set, only when analysis is configured): `POST /api/analyze/read` (`lib/server/photoRead.ts`, permission `analyze`) sends the photos to `ANTHROPIC_READ_MODEL` with a small JSON schema (`odometer`, `odometerPhoto`, `vin`, `vinPhoto`). Code parses the answer (`parseOdometer`, `readingFromModel`, `vinFromModel`: 17 characters, no I/O/Q) and the form applies it with `applyReading` (`lib/shared/odometer.ts`): an empty mileage (≤ 10 or 0) or VIN is filled and marked `lot.mileageSource = "photo"` / `lot.vinSource = "photo"` with the photo number; a filled value that differs (over 10 % and 500 mi) shows a card "Взяти з фото / Лишити" (`PhotoReadPanel`); taking the photo value keeps the old one in `lot.mileageListed`. Thumbnails with a reading get a lime mark. Without mileage the step shows a hint and "Пробіг невідомий (EXEMPT)" (`lot.mileageExempt`), and "Проаналізувати" first asks "Пробіг не внесено" (`MileageAsk`: Внести / Аналізувати так).
+- After the analysis (`runAnalysis`): `odometerFlags` adds a red flag when the listing (or `mileageListed`) and the cluster disagree, and `mileagePatch` fills an empty listing mileage from `analysis.odometerOnPhoto` (`AnalyzeResponse.lotPatch`, merged into `reports.body.lot` by `runJob`). The prompt tells the model not to report VIN or mileage differences itself.
+- Report: "Звірка оголошення з фото" (`components/report/PhotoCheck.tsx`, screen and print, rows from `photoCheckRows`): mileage and VIN in the listing, on the photo (with the photo number) and the result (внесено з фото, збігається, не збігається); the mileage chip says "з фото". Tested in `tests/odometer.test.mjs`.
 
 ### Division of responsibility
 

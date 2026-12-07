@@ -34,6 +34,8 @@ import type { Tone } from "@/types/ui";
 import { VERDICT_ICON } from "@/components/report/reportStyles";
 import { sameOverrides } from "@/lib/shared/overrides";
 import { Block, Kpi, Fact, ListBlock, EditField } from "@/components/report/ReportBlocks";
+import { PhotoCheck } from "@/components/report/PhotoCheck";
+import { photoCheckRows } from "@/lib/shared/odometer";
 import { t, localeOf, fmtNum } from "@/lib/shared/i18n";
 
 export default function ReportPage() {
@@ -193,16 +195,11 @@ export default function ReportPage() {
     [t("Документ"), title ? [titleValue, title.note].filter(Boolean).join(" — ") : ""],
     [t("Стан"), RUN_TEXT[lot.runStatus]],
     ["VIN", lot.vin],
-    [t("VIN на фото"), analysis.vinOnPhoto ?? ""],
-    [t("Пробіг на фото"), analysis.odometerOnPhoto ?? ""],
   ].filter(([, value]) => value);
   const DESCRIBED = [t("Пробіг"), t("Двигун"), t("Пошкодження"), t("Документ"), t("Стан")];
   const extraFacts = description.length > 0 ? facts.filter(([label]) => !DESCRIBED.includes(label)) : facts;
 
-  const photoReadings = [
-    analysis.vinOnPhoto ? `VIN ${analysis.vinOnPhoto}` : "",
-    analysis.odometerOnPhoto ? t("пробіг {v0}", { v0: analysis.odometerOnPhoto }) : "",
-  ].filter(Boolean);
+  const photoChecks = photoCheckRows(lot, analysis);
 
   const savingsTone: Tone =
     cost.savingsPct >= settings.targetSavingsPct
@@ -217,7 +214,8 @@ export default function ReportPage() {
 
   const auctionMeta = lot.auction === "Other" ? null : AUCTIONS[lot.auction];
   const created = new Date(report.createdAt);
-  const chips = [mileageShort(lot), title?.label ?? "", damageText(lot.primaryDamage)].filter(Boolean);
+  const mileageChip = mileageShort(lot);
+  const chips = [mileageChip && lot.mileageSource === "photo" ? `${mileageChip} · ${t("з фото")}` : mileageChip, title?.label ?? "", damageText(lot.primaryDamage)].filter(Boolean);
   const turnkey = moneyRange(cost.totalMinUsd, cost.totalMaxUsd, cost);
   const sign = currencySign(cost);
   const pl = cost.currency === "PLN";
@@ -483,16 +481,24 @@ export default function ReportPage() {
               </Block>
             )}
 
+            {photoChecks.length > 0 && (
+              <Block title={t("Звірка оголошення з фото")}>
+                <PhotoCheck
+                  lot={lot}
+                  analysis={analysis}
+                  onPeek={(i) => {
+                    setPhoto(i);
+                    setZoom(true);
+                  }}
+                />
+              </Block>
+            )}
+
             <Block title={t("Коротко")}>
               <div className="card p-5 sm:p-6">
                 <p className="max-w-4xl text-[15px] leading-relaxed text-ink/90">
                   {analysis.summary}
                 </p>
-                {photoReadings.length > 0 && (
-                  <p className="mt-3 text-sm text-muted">
-                    {t("Прочитано з фото:")} <span className="font-semibold text-ink">{photoReadings.join(", ")}</span>
-                  </p>
-                )}
                 {analysis.photoNotes.length > 0 && (
                   <ul className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
                     {analysis.photoNotes.map((note, i) => (

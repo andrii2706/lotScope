@@ -39,7 +39,34 @@ export interface LotInput {
   usOrigin?: boolean;
   marketPricePln?: number;
   plantCountry?: string;
+  mileageSource?: "photo";
+  mileagePhoto?: number;
+  mileageExempt?: boolean;
+  mileageListed?: number;
+  mileageListedUnit?: "mi" | "km";
+  vinSource?: "photo";
+  vinPhoto?: number;
 }
+
+export type MileageUnit = "mi" | "km";
+
+export interface OdometerReading {
+  value: number;
+  unit: MileageUnit;
+  photo: number;
+}
+
+export interface PhotoReading {
+  odometer: OdometerReading | null;
+  vin: { value: string; photo: number } | null;
+}
+
+export interface PhotoReadResponse {
+  configured: boolean;
+  reading: PhotoReading | null;
+}
+
+export type MileageLotPatch = Pick<LotInput, "mileage" | "mileageUnit" | "mileageSource"> & { mileagePhoto?: number };
 
 export type Verdict = "buy" | "caution" | "avoid";
 
@@ -275,6 +302,7 @@ export interface AnalyzeResponse {
   analysis: Analysis;
   demo: boolean;
   model: string;
+  lotPatch?: MileageLotPatch | null;
 }
 
 export interface AnalyzeStatus {
