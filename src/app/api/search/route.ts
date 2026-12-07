@@ -1,6 +1,6 @@
 import { ProviderError, auctionConfigured, callProvider } from "@/lib/server/provider";
 import { priceStats, salePricesFrom } from "@/lib/shared/auction";
-import { activeFrom, auctionSearchLinks, filterLots, listFrom, paginationOf, sampleKeys } from "@/lib/shared/search";
+import { activeFrom, auctionSearchLinks, filterLots, listFrom, normalizeFilters, paginationOf, providerOnly, sampleKeys, sortLots } from "@/lib/shared/search";
 import { AUCTIONS, SEARCHABLE, regionOf } from "@/lib/shared/auctions";
 import { requireUser } from "@/lib/server/auth";
 import { fail } from "@/lib/server/http";
@@ -13,29 +13,8 @@ export const maxDuration = 60;
 const PER_PAGE = 50;
 const MAX_RESULTS = 60;
 
-const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const int = (v: unknown, min: number, max: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : 0;
-
-function sanitize(raw: Partial<SearchFilters> | undefined): SearchFilters {
-  const year = new Date().getFullYear() + 1;
-  let yearFrom = int(raw?.yearFrom, 0, year);
-  let yearTo = int(raw?.yearTo, 0, year);
-  if (yearFrom && yearTo && yearFrom > yearTo) [yearFrom, yearTo] = [yearTo, yearFrom];
-  return {
-    make: text(raw?.make, 40),
-    model: text(raw?.model, 60),
-    yearFrom,
-    yearTo,
-    maxMiles: int(raw?.maxMiles, 0, 1_000_000),
-    maxBidUsd: int(raw?.maxBidUsd, 0, 1_000_000),
-    auction: SEARCHABLE.find((a) => a === raw?.auction) ?? "all",
-    damages: Array.isArray(raw?.damages) ? raw.damages.map((d) => text(d, 40)).filter(Boolean).slice(0, 10) : [],
-    excludeFlood: raw?.excludeFlood !== false,
-    excludeDeployed: raw?.excludeDeployed === true,
-    runDriveOnly: raw?.runDriveOnly === true,
-  };
-}
 
 async function handlePOST(request: Request) {
   const user = await requireUser("search");
@@ -47,7 +26,7 @@ async function handlePOST(request: Request) {
   } catch {
     return fail(400, "Не вдалося прочитати запит.");
   }
-  const filters = sanitize(body.filters);
+  const filters = normalizeFilters(body.filters, SEARCHABLE);
   if (!filters.make) return fail(400, "Вкажіть хоча б марку авто.");
 
   const base: SearchResponse = {
@@ -85,7 +64,7 @@ async function handlePOST(request: Request) {
 
     const received = listFrom(raw).length;
     const pagination = paginationOf(raw);
-    const lots = filterLots(activeFrom(raw), filters, looseModel);
+    const lots = sortLots(filterLots(activeFrom(raw), providerOnly(filters), looseModel), filters.sort);
     if (received > 0 && lots.length === 0) console.error("Provider: lots received but filtered out or unmapped; keys:", sampleKeys(raw));
     const comparables = priceStats(salePricesFrom(sold, comparableAuctions));
     return Response.json({
@@ -102,7 +81,7 @@ async function handlePOST(request: Request) {
           ? received > 0
             ? pagination.totalPages > page
               ? "На цій сторінці жоден лот не пройшов ваші фільтри. Перейдіть на наступну сторінку або послабте фільтри."
-              : "Лоти знайдено, але жоден не пройшов ваші фільтри. Послабте фільтри (пробіг, ставка, пошкодження)."
+              : "Лоти знайдено, але жоден не підійшов за моделлю чи роками. Змініть модель або роки."
             : "Активних лотів за цими фільтрами не знайдено. Спробуйте розширити роки чи прибрати фільтри."
           : undefined,
     } satisfies SearchResponse);

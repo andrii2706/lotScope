@@ -23,7 +23,7 @@ export function NumberInput({
       <input
         type="number"
         inputMode="decimal"
-        className={`control ${suffix ? "pr-12" : ""} ${large ? "!min-h-12 !text-lg !font-semibold" : ""}`}
+        className={`input w-full ${suffix ? "pr-12" : ""} ${large ? "!min-h-12 !text-lg !font-semibold" : ""}`}
         value={value === 0 ? "" : value}
         min={min}
         step={step}
@@ -34,7 +34,7 @@ export function NumberInput({
         }}
       />
       {suffix && (
-        <span className="pointer-events-none absolute inset-y-0 right-3.5 grid place-items-center text-sm font-semibold text-faint">
+        <span className="pointer-events-none absolute inset-y-0 right-3.5 z-10 grid place-items-center text-sm font-semibold text-faint">
           {suffix}
         </span>
       )}

@@ -1,7 +1,8 @@
 "use client";
 
-import { confirmDialog, Button, Card, Field, NumberInput, PageHeader, Segmented } from "@/components/ui";
-import { CircleCheck, Globe, Landmark, Palette, RotateCcw, Truck, Upload, Wrench } from "lucide-react";
+import { confirmDialog, Button, Card, Field, NumberInput, PageHeader, Segmented, Loader } from "@/components/ui";
+import { CircleCheck, Globe, Landmark, MessageSquareText, Palette, RotateCcw, Target, Truck, Upload, Wrench } from "lucide-react";
+import { TemplatesEditor } from "@/components/settings/TemplatesEditor";
 import { useRef, useState, type CSSProperties } from "react";
 import { ACCENTS, REGION_ROWS, SETTINGS_SECTIONS } from "@/config/settings";
 import { accentInk, accentText } from "@/lib/shared/color";
@@ -37,7 +38,7 @@ export default function SettingsPage() {
     </Field>
   );
 
-  if (!hydrated) return <p className="text-sm text-muted">{t("Завантажую…")}</p>;
+  if (!hydrated) return <Loader />;
 
   return (
     <div>
@@ -53,7 +54,7 @@ export default function SettingsPage() {
 
       <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <nav aria-label={t("Розділи налаштувань")} className="hidden lg:block">
-          <ul className="sticky top-8 space-y-1">
+          <ul className="sticky top-24 space-y-1">
             {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
               <li key={id}>
                 <a
@@ -131,14 +132,14 @@ export default function SettingsPage() {
             <div className="grid gap-x-3 gap-y-4 sm:grid-cols-2">
               <Field label={t("Назва компанії")}>
                 <input
-                  className="control"
+                  className="input w-full"
                   value={settings.companyName}
                   onChange={(e) => set("companyName", e.target.value)}
                 />
               </Field>
               <Field label={t("Контакти")}>
                 <input
-                  className="control"
+                  className="input w-full"
                   placeholder={t("телефон, сайт")}
                   value={settings.companyContact}
                   onChange={(e) => set("companyContact", e.target.value)}
@@ -381,6 +382,24 @@ export default function SettingsPage() {
             </p>
           </Card>
           )}
+
+          <Card id="templates" icon={<MessageSquareText className="size-5" />} title={t("Шаблони повідомлень")} hint={t("Готові тексти для клієнтів: менеджер обирає шаблон у картці клієнта, копіює або відкриває месенджер.")}>
+            <TemplatesEditor saved={settings.messageTemplates} onSave={(list) => saveSettings({ ...settings, messageTemplates: list })} />
+          </Card>
+
+          <Card id="goals" icon={<Target className="size-5" />} title={t("Цілі на місяць")} hint={t("Ціль для кожного менеджера за замовчуванням. Керівник може змінити ціль окремій людині на сторінці «Ефективність». 0 — без цілі.")}>
+            <div className="grid gap-x-3 gap-y-4 sm:grid-cols-3">
+              <Field label={t("Аналізів")}>
+                <NumberInput value={settings.goalAnalyses} onChange={(v) => set("goalAnalyses", Math.round(v))} />
+              </Field>
+              <Field label={t("Контактів з клієнтами")}>
+                <NumberInput value={settings.goalContacts} onChange={(v) => set("goalContacts", Math.round(v))} />
+              </Field>
+              <Field label={t("Угод (куплено авто)")}>
+                <NumberInput value={settings.goalDeals} onChange={(v) => set("goalDeals", Math.round(v))} />
+              </Field>
+            </div>
+          </Card>
 
           <Button
             variant="danger"

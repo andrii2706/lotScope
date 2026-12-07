@@ -69,6 +69,10 @@ async function load() {
   notify();
 }
 
+export function refreshReports(): Promise<void> {
+  return currentUser ? load() : Promise.resolve();
+}
+
 function reset(userId: string | null) {
   if (userId === currentUser && state.loaded) return;
   currentUser = userId;
@@ -188,6 +192,7 @@ export function updateReport(id: string, patch: Partial<Report>) {
   const body: Record<string, unknown> = {};
   if (patch.overrides) body.overrides = patch.overrides;
   if (patch.expert) body.expert = patch.expert;
+  if ("actualRepair" in patch) body.actualRepair = patch.actualRepair ?? null;
   if (!Object.keys(body).length) return;
   void fetch(`/api/reports/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
     .then((r) => {

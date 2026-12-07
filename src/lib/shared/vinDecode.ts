@@ -39,3 +39,33 @@ export function mapVinDecoding(raw: unknown): VinDecoded | null {
     driveType: str(d.drive_type),
   };
 }
+
+const titleWords = (v: string) => (v === v.toUpperCase() ? v.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()) : v);
+
+function vpicFuel(primary: string, electrification: string): FuelType | undefined {
+  const e = electrification.toLowerCase();
+  if (e.includes("bev") && !e.includes("phev")) return "electric";
+  if (e.includes("hev")) return "hybrid";
+  return fuelOf(primary);
+}
+
+export function mapVpicVin(raw: unknown, makeName: (v: string) => string = (v) => v): VinDecoded | null {
+  const list = isRec(raw) && Array.isArray(raw.Results) ? raw.Results : [];
+  const d = list.find(isRec);
+  if (!d) return null;
+  const make = makeName(str(d.Make));
+  const year = Math.round(num(d.ModelYear));
+  if (!make && !year) return null;
+  const liters = num(d.DisplacementL);
+  return {
+    make,
+    model: [str(d.Model), str(d.Trim)].filter(Boolean).join(" "),
+    year,
+    engineCc: liters > 0 && liters < 10 ? Math.round(liters * 1000) : 0,
+    fuel: vpicFuel(str(d.FuelTypePrimary), str(d.ElectrificationLevel)),
+    plantCountry: titleWords(str(d.PlantCountry).replace(/\s*\(.*\)$/, "")),
+    plantCity: titleWords(str(d.PlantCity)),
+    bodyClass: str(d.BodyClass),
+    driveType: str(d.DriveType),
+  };
+}

@@ -173,11 +173,25 @@ function milesWord(n: number): string {
   return plural(n, "миля", "милі", "миль");
 }
 
+export function lotsWord(n: number): string {
+  if (getLang() === "pl") {
+    const a = Math.abs(n) % 100;
+    const b = a % 10;
+    if (n === 1) return "lot";
+    if (b >= 2 && b <= 4 && !(a >= 12 && a <= 14)) return "loty";
+    return "lotów";
+  }
+  return plural(n, "лот", "лоти", "лотів");
+}
+
 export const NOT_ACTUAL_MILES = 10;
 
 const notGiven = () => t("пробіг не вказано");
 
-export function mileageText(lot: Pick<LotInput, "mileage" | "mileageUnit">): string {
+const exempt = () => t("пробіг невідомий (EXEMPT)");
+
+export function mileageText(lot: Pick<LotInput, "mileage" | "mileageUnit" | "mileageExempt">): string {
+  if (lot.mileageExempt) return exempt();
   if (!lot.mileage || lot.mileage < 0) return "";
   if (lot.mileage <= NOT_ACTUAL_MILES) return notGiven();
   const km = lot.mileageUnit === "mi" ? Math.round(lot.mileage * 1.609) : Math.round(lot.mileage);
@@ -187,7 +201,8 @@ export function mileageText(lot: Pick<LotInput, "mileage" | "mileageUnit">): str
   return `${main} (${mi.toLocaleString(localeOf())} ${milesWord(mi)})`;
 }
 
-export function mileageShort(lot: Pick<LotInput, "mileage" | "mileageUnit">): string {
+export function mileageShort(lot: Pick<LotInput, "mileage" | "mileageUnit" | "mileageExempt">): string {
+  if (lot.mileageExempt) return exempt();
   if (!lot.mileage || lot.mileage < 0) return "";
   if (lot.mileage <= NOT_ACTUAL_MILES) return notGiven();
   const km = lot.mileageUnit === "mi" ? Math.round(lot.mileage * 1.609) : Math.round(lot.mileage);

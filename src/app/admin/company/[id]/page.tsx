@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Notice, PageHeader, Select, confirmDialog } from "@/components/ui";
+import { Button, Notice, PageHeader, Select, confirmDialog, Loader } from "@/components/ui";
 import { ArrowLeft, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -70,7 +70,7 @@ export default function CompanyPage() {
       </Notice>
     );
   }
-  if (!d) return <p className="text-sm text-muted">{t("Завантажую…")}</p>;
+  if (!d) return <Loader />;
   const c = d.company;
   const team = c.kind === "team";
 
@@ -126,7 +126,7 @@ export default function CompanyPage() {
             </label>
             <label className="min-w-60 flex-1">
               <span className="mb-1.5 block text-[13px] font-medium text-ink">{t("Пошта")}</span>
-              <input className="control" type="email" autoComplete="off" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
+              <input className="input w-full" type="email" autoComplete="off" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
             </label>
             <Button
               onClick={() => {

@@ -1,9 +1,10 @@
 "use client";
 
 import { useCostSettings } from "@/lib/client/rates";
-import { confirmDialog, PageHeader } from "@/components/ui";
-import { CarFront, Plus, Search, Trash2 } from "lucide-react";
+import { confirmDialog, PageHeader, Loader } from "@/components/ui";
+import { CarFront, Columns3, LoaderCircle, Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { Onboarding } from "@/components/layout/Onboarding";
 import { useMemo, useState } from "react";
 import { AUCTIONS } from "@/lib/shared/auctions";
 import { calculate, moneyRange } from "@/lib/shared/calc";
@@ -26,6 +27,8 @@ export default function HistoryPage() {
   const canSearch = useCan("search");
   const myId = me.status === "ready" ? me.user?.id : undefined;
   const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const togglePick = (id: string) => setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 4 ? prev : [...prev, id]));
 
   const rows = useMemo(
     () =>
@@ -43,7 +46,9 @@ export default function HistoryPage() {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
     const prevStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
-    const real = rows.filter((r) => !r.report.demo);
+    const done = rows.filter((r) => !r.report.status);
+    const live = done.filter((r) => !r.report.demo);
+    const real = live.length ? live : done;
     const at = (r: Report) => Date.parse(r.createdAt);
     const month = real.filter((r) => at(r.report) >= monthStart).length;
     const prev = real.filter((r) => at(r.report) >= prevStart && at(r.report) < monthStart).length;
@@ -74,7 +79,7 @@ export default function HistoryPage() {
 
   const q = query.trim().toLowerCase();
   const visible = q
-    ? rows.filter((r) => `${lotTitle(r.report.lot)} ${r.report.lot.lotNumber} ${r.report.lot.vin} ${r.report.authorName ?? ""}`.toLowerCase().includes(q))
+    ? rows.filter((r) => `${lotTitle(r.report.lot)} ${r.report.lot.lotNumber} ${r.report.lot.vin} ${r.report.authorName ?? ""} ${r.report.clientName ?? ""}`.toLowerCase().includes(q))
     : rows;
 
   const peak = Math.max(1, ...stats.days.map((d) => d.count));
@@ -107,8 +112,10 @@ export default function HistoryPage() {
         }
       />
 
+      {hydrated && <Onboarding />}
+
       {!hydrated ? (
-        <p className="text-sm text-muted">{t("Завантажую…")}</p>
+        <Loader />
       ) : reports.length === 0 ? (
         <div className="card mx-auto max-w-lg px-6 py-14 text-center">
           <span className="mx-auto mb-5 grid size-12 place-items-center rounded-xl bg-panel2 text-muted">
@@ -147,16 +154,35 @@ export default function HistoryPage() {
             </StatTile>
           </section>
 
+          {picked.length > 0 && (
+            <div className="sticky top-16 z-20 mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line2 bg-surface/95 px-4 py-2.5 shadow-[var(--shadow-card)] backdrop-blur lg:top-20">
+              <Columns3 className="size-4 text-muted" />
+              <span className="mr-auto text-sm font-semibold">
+                {picked.length < 2 ? t("Відмітьте ще хоча б один звіт для порівняння") : t("Обрано для порівняння: {v0} з 4", { v0: picked.length })}
+              </span>
+              <button type="button" onClick={() => setPicked([])} className="text-sm font-semibold text-muted hover:text-ink">
+                {t("Скинути")}
+              </button>
+              <Link
+                href={`/compare?ids=${picked.join(",")}`}
+                aria-disabled={picked.length < 2}
+                className={`inline-flex min-h-9 items-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-accent-ink ${picked.length < 2 ? "pointer-events-none opacity-50" : "hover:brightness-110"}`}
+              >
+                {t("Порівняти")}
+              </Link>
+            </div>
+          )}
+
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
             <section className="card min-w-0 overflow-hidden">
               <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
                 <h2 className="text-base font-semibold">{t("Останні звіти")}</h2>
                 <label className="relative w-full sm:w-64">
                   <span className="sr-only">{t("Пошук звітів")}</span>
-                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-faint" />
                   <input
                     type="search"
-                    className="control !min-h-9 !pl-9 !text-sm"
+                    className="input w-full input-sm !pl-9"
                     placeholder={t("Марка, лот, VIN або автор")}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
@@ -172,10 +198,13 @@ export default function HistoryPage() {
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[680px] text-sm">
+                  <table className="w-full min-w-[720px] text-sm">
                     <thead>
                       <tr className="border-b border-line text-left text-xs font-medium text-muted">
-                        <th className="px-5 py-2.5 font-medium">{t("Авто")}</th>
+                        <th className="w-10 py-2.5 pl-4">
+                          <span className="sr-only">{t("Порівняти")}</span>
+                        </th>
+                        <th className="px-3 py-2.5 font-medium">{t("Авто")}</th>
                         <th className="px-3 py-2.5 font-medium">{t("Висновок")}</th>
                         <th className="px-3 py-2.5 text-right font-medium">{t("Під ключ")}</th>
                         <th className="px-3 py-2.5 text-right font-medium">{t("Вигода")}</th>
@@ -187,12 +216,22 @@ export default function HistoryPage() {
                     </thead>
                     <tbody>
                       {visible.map(({ report, cost }) => {
-                        const verdict = VERDICT[report.analysis.verdict];
+                        const verdict = VERDICT[report.analysis.verdict] ?? VERDICT.caution;
                         const auction = report.lot.auction === "Other" ? null : AUCTIONS[report.lot.auction];
                         const hasMarket = cost.marketPriceUsd > 0;
                         return (
-                          <tr key={report.id} className="group border-b border-line last:border-b-0 hover:bg-panel2/60">
-                            <td className="px-5 py-3">
+                          <tr key={report.id} className={`group border-b border-line last:border-b-0 hover:bg-panel2/60 ${picked.includes(report.id) ? "bg-panel2/60" : ""}`}>
+                            <td className="py-3 pl-4">
+                              <input
+                                type="checkbox"
+                                className="size-4 accent-[var(--accent)]"
+                                aria-label={t("Додати {v0} до порівняння", { v0: lotTitle(report.lot) })}
+                                checked={picked.includes(report.id)}
+                                disabled={Boolean(report.status) || (!picked.includes(report.id) && picked.length >= 4)}
+                                onChange={() => togglePick(report.id)}
+                              />
+                            </td>
+                            <td className="px-3 py-3">
                               <Link href={`/report/${report.id}`} className="flex items-center gap-3">
                                 {report.photos[0] ? (
                                   <img src={report.photos[0]} alt="" className="h-10 w-14 shrink-0 rounded-md object-cover" />
@@ -204,7 +243,7 @@ export default function HistoryPage() {
                                 <span className="min-w-0">
                                   <span className="block truncate font-semibold group-hover:underline">{lotTitle(report.lot)}</span>
                                   <span className="block truncate text-xs text-muted">
-                                    {[auction?.short, new Date(report.createdAt).toLocaleDateString(localeOf()), report.demo ? t("демо") : "", report.saved === false ? t("не збережено") : ""]
+                                    {[auction?.short, new Date(report.createdAt).toLocaleDateString(localeOf()), report.clientName ? `${t("для")} ${report.clientName}` : "", report.demo ? t("демо") : "", report.saved === false ? t("не збережено") : ""]
                                       .filter(Boolean)
                                       .join(" · ")}
                                   </span>
@@ -212,12 +251,19 @@ export default function HistoryPage() {
                               </Link>
                             </td>
                             <td className="px-3 py-3">
-                              <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${TONE_BG[verdict.tone]} ${TONE_TEXT[verdict.tone]}`}>
-                                {verdict.label}
-                              </span>
+                              {report.status ? (
+                                <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${report.status === "failed" ? "bg-bad-bg text-bad" : "bg-panel2 text-muted"}`}>
+                                  {report.status === "pending" && <LoaderCircle className="size-3 animate-spin" />}
+                                  {report.status === "failed" ? t("Аналіз не вдався") : t("Аналіз триває")}
+                                </span>
+                              ) : (
+                                <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${TONE_BG[verdict.tone]} ${TONE_TEXT[verdict.tone]}`}>
+                                  {verdict.label}
+                                </span>
+                              )}
                             </td>
                             <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">
-                              {moneyRange(cost.totalMinUsd, cost.totalMaxUsd, cost)}
+                              {report.status ? "—" : moneyRange(cost.totalMinUsd, cost.totalMaxUsd, cost)}
                             </td>
                             <td className={`whitespace-nowrap px-3 py-3 text-right tabular-nums ${hasMarket ? (cost.savingsUsd >= 0 ? "text-good" : "text-bad") : "text-faint"}`}>
                               {hasMarket ? `${cost.savingsUsd >= 0 ? "" : "−"}${Math.abs(Math.round(cost.savingsPct))} %` : "—"}

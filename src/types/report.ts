@@ -39,7 +39,34 @@ export interface LotInput {
   usOrigin?: boolean;
   marketPricePln?: number;
   plantCountry?: string;
+  mileageSource?: "photo";
+  mileagePhoto?: number;
+  mileageExempt?: boolean;
+  mileageListed?: number;
+  mileageListedUnit?: "mi" | "km";
+  vinSource?: "photo";
+  vinPhoto?: number;
 }
+
+export type MileageUnit = "mi" | "km";
+
+export interface OdometerReading {
+  value: number;
+  unit: MileageUnit;
+  photo: number;
+}
+
+export interface PhotoReading {
+  odometer: OdometerReading | null;
+  vin: { value: string; photo: number } | null;
+}
+
+export interface PhotoReadResponse {
+  configured: boolean;
+  reading: PhotoReading | null;
+}
+
+export type MileageLotPatch = Pick<LotInput, "mileage" | "mileageUnit" | "mileageSource"> & { mileagePhoto?: number };
 
 export type Verdict = "buy" | "caution" | "avoid";
 
@@ -55,6 +82,7 @@ export interface DamagedPart {
   costMinUsd: number;
   costMaxUsd: number;
   note: string;
+  photos?: number[];
 }
 
 export interface Scenario {
@@ -92,8 +120,18 @@ export interface Analysis {
   historyMileage: HistoryMileage;
 }
 
+export interface MessageTemplate {
+  id: string;
+  title: string;
+  body: string;
+}
+
 export interface Settings {
   market: "ua" | "pl";
+  messageTemplates: MessageTemplate[];
+  goalAnalyses: number;
+  goalContacts: number;
+  goalDeals: number;
   companyName: string;
   companyContact: string;
   logoDataUrl: string;
@@ -199,6 +237,19 @@ export interface Report {
   authorId?: string;
   authorName?: string;
   saved?: boolean;
+  clientId?: string | null;
+  clientName?: string | null;
+  status?: "pending" | "failed";
+  error?: string;
+  share?: { token: string; views: number; viewedAt: string | null } | null;
+  actualRepair?: ActualRepair | null;
+}
+
+export interface ActualRepair {
+  usd: number;
+  note: string;
+  at: string;
+  by: string;
 }
 
 export interface ExpertPartReview {
@@ -251,6 +302,7 @@ export interface AnalyzeResponse {
   analysis: Analysis;
   demo: boolean;
   model: string;
+  lotPatch?: MileageLotPatch | null;
 }
 
 export interface AnalyzeStatus {
@@ -261,3 +313,24 @@ export interface AnalyzeStatus {
 export type NumericSettingKey = {
   [K in keyof Settings]: Settings[K] extends number ? K : never;
 }[keyof Settings];
+
+export interface PublicReport {
+  company: { name: string; contact: string; logo: string; accent: string; market: "ua" | "pl" };
+  title: string;
+  createdAt: string;
+  lot: LotInput;
+  analysis: Pick<Analysis, "summary" | "verdict" | "conditionScore" | "impactZone" | "structuralRisk" | "structuralRiskNote" | "airbagAssessment" | "airbagNote" | "damagedParts" | "scenarios" | "redFlags" | "positives" | "photoNotes" | "historyProvided" | "historySummary" | "historyFindings">;
+  expert: { expert: string; verdict: Verdict | null; comment: string } | null;
+  photos: string[];
+  demo: boolean;
+  cost: {
+    currency: "USD" | "PLN";
+    rate: number;
+    groups: { title: string; subtotal: number }[];
+    totalMinUsd: number;
+    totalMaxUsd: number;
+    marketPriceUsd: number;
+    savingsUsd: number;
+    savingsPct: number;
+  };
+}

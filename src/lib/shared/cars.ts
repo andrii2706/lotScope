@@ -63,3 +63,25 @@ export function modelsFor(make: string): string[] {
   const key = MAKES.find((m) => norm(m) === q);
   return key ? CARS[key] : [...new Set(Object.values(CARS).flat())];
 }
+
+const titleCase = (s: string) => s.replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+const oneCase = (s: string) => s === s.toLowerCase() || s === s.toUpperCase();
+
+export function canonicalMake(input: string): string {
+  const v = (input ?? "").trim().replace(/\s+/g, " ");
+  if (!v) return "";
+  const q = norm(v);
+  const known = MAKES.find((m) => norm(m) === q);
+  if (known) return known;
+  return oneCase(v) && v.length > 3 ? titleCase(v) : v;
+}
+
+export function canonicalModel(make: string, input: string): string {
+  const v = (input ?? "").trim().replace(/\s+/g, " ");
+  if (!v) return "";
+  const q = norm(v);
+  const key = MAKES.find((m) => norm(m) === norm(make));
+  const known = (key ? CARS[key] : []).find((m) => norm(m) === q);
+  if (known) return known;
+  return v;
+}

@@ -21,6 +21,11 @@ export interface ReportRow {
   body: Record<string, unknown>;
   created_at: Date;
   photos: number;
+  client_id?: string | null;
+  client_name?: string | null;
+  share_token?: string | null;
+  share_views?: number | null;
+  share_viewed_at?: Date | null;
 }
 
 export interface PreparedPhoto {

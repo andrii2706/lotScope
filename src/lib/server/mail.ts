@@ -138,3 +138,10 @@ export function inviteEmail(opts: { companyName: string; roleLabel: string; invi
   );
   return { subject: m.subject(companyName), html, text };
 }
+
+export function listEmail(opts: { lang: MailLang; subject: string; intro: string; items: string[]; button: string; link: string; after?: string }): Omit<Mail, "to"> {
+  const { lang, subject, intro, items, button, link, after = "" } = opts;
+  const text = [intro, "", ...items.map((i) => `• ${i}`), "", link, "", footer(lang)].join("\n");
+  const list = items.length ? `<ul style="padding-left:18px;margin:12px 0 0">${items.map((i) => `<li style="margin:4px 0">${escape(i)}</li>`).join("")}</ul>` : "";
+  return { subject, html: page(lang, `${escape(intro)}${list}`, button, link, escape(after)), text };
+}

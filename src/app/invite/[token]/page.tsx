@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AuthForm, AuthLink, goTo } from "@/components/auth/AuthForm";
+import { afterLogin } from "@/lib/client/navigation";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { Notice } from "@/components/ui";
 import { ROLE_LABEL } from "@/lib/client/me";
@@ -53,7 +54,7 @@ export default function InvitePage() {
           : { name: "email", label: "Email", type: "email", autoComplete: "email" },
         { name: "password", label: t("Пароль"), type: "password", autoComplete: "new-password", hint: t("Щонайменше 10 символів.") },
       ]}
-      onDone={() => goTo("/")}
+      onDone={() => goTo(afterLogin())}
     />
   );
 }

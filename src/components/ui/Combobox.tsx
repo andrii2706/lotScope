@@ -3,6 +3,8 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { suggest } from "@/lib/shared/cars";
 
+const MAX_ITEMS = 300;
+
 export function Combobox({
   value,
   onChange,
@@ -28,7 +30,9 @@ export function Combobox({
     if (minChars >= 2) return suggest(options, value);
     const q = value.trim().toLowerCase();
     if (q.length < minChars) return [];
-    return options.filter((o) => o.toLowerCase() !== q && o.toLowerCase().includes(q));
+    if (options.some((o) => o.toLowerCase() === q)) return options.slice(0, MAX_ITEMS);
+    const hits = options.filter((o) => o.toLowerCase().includes(q));
+    return [...hits.filter((o) => o.toLowerCase().startsWith(q)), ...hits.filter((o) => !o.toLowerCase().startsWith(q))].slice(0, MAX_ITEMS);
   }, [options, value, minChars]);
   const visible = open && items.length > 0;
 
@@ -41,7 +45,7 @@ export function Combobox({
   return (
     <div className="relative">
       <input
-        className="control"
+        className="input w-full"
         placeholder={placeholder}
         value={value}
         required={required}
@@ -62,6 +66,8 @@ export function Combobox({
           setOpen(true);
         }}
         onBlur={() => {
+          const exact = options.find((o) => o.toLowerCase() === value.trim().toLowerCase());
+          if (exact && exact !== value) onChange(exact);
           closeTimer.current = setTimeout(() => setOpen(false), 120);
         }}
         onKeyDown={(e) => {
@@ -84,7 +90,7 @@ export function Combobox({
         <ul
           id={`${id}-list`}
           role="listbox"
-          className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-xl border border-line2 bg-surface p-1 shadow-[var(--pop-shadow)]"
+          className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-xl"
         >
           {items.map((item, i) => (
             <li
@@ -97,7 +103,7 @@ export function Combobox({
                 pick(item);
               }}
               onMouseEnter={() => setActive(i)}
-              className={`cursor-pointer rounded-lg px-3 py-2 text-sm ${i === active ? "bg-panel2 text-ink" : "text-ink"}`}
+              className={`cursor-pointer rounded-lg px-3 py-2 text-sm ${i === active ? "bg-panel2 text-ink" : "text-ink"} ${item.toLowerCase() === value.trim().toLowerCase() ? "font-semibold" : ""}`}
             >
               {item}
             </li>

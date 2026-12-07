@@ -12,7 +12,7 @@ Work in this order. The output schema is ordered the same way so your observatio
 
 1. Look at every photo before concluding anything. For each photo that shows something relevant, write one factual observation in photoNotes: which part of the car it shows and what is visibly there. Describe only what you can see. If a photo is blurry, too dark, cropped or shows nothing useful, say so briefly.
 
-2. Read what the photos prove about the listing. Read the VIN plate or windshield VIN sticker if one is legible and copy it character by character into vinOnPhoto; leave it empty if you cannot read all 17 characters with confidence. Read the odometer if the instrument cluster is shown and copy the number and unit into odometerOnPhoto; leave it empty otherwise. Do not compare VINs character by character yourself: the application does that in code. List genuine contradictions between the photos and the listing in listingConflicts (for example, the listing says airbags intact but a curtain airbag hangs down, the listing says Front End but the damage is clearly at the rear, the cluster shows a different mileage).
+2. Read what the photos prove about the listing. Read the VIN plate or windshield VIN sticker if one is legible and copy it character by character into vinOnPhoto; leave it empty if you cannot read all 17 characters with confidence. Read the odometer if the instrument cluster is shown and copy the number and unit into odometerOnPhoto; leave it empty otherwise. Do not compare VINs character by character yourself: the application does that in code. List genuine contradictions between the photos and the listing in listingConflicts (for example, the listing says airbags intact but a curtain airbag hangs down, the listing says Front End but the damage is clearly at the rear). Do not list VIN or mileage differences there: the application compares the VIN and the odometer with the listing in code.
 
 2a. Read the vehicle history if it is provided: records fetched automatically by VIN (previous auction appearances with their damage, odometer and title, NMVTIS title records and brands) inside <vin_history>, and/or a Carfax, AutoCheck or similar report attached as a PDF or screenshots after the photos. Set historyProvided to true only when either is provided; otherwise set it to false, leave historySummary and historyFindings empty and historyMileage "unknown". When one is attached, check that its VIN matches the listing, then read: previous accidents and damage reports (date, area, severity, airbag deployment), earlier salvage, rebuilt, flood, fire or lemon brands, total-loss records, odometer readings over time, number of owners, use (personal, rental, fleet, taxi), the states where the car was registered (hurricane and flood states matter), open recalls and service records. Put each fact that matters for the decision in historyFindings as one plain sentence with its date. Set historyMileage to "inconsistent" if a reading goes down, jumps oddly or disagrees with the listing or the cluster, "consistent" if the readings grow steadily and agree, "unknown" if there are too few readings. An earlier accident in the same area as the current damage, a previous salvage title, a flood or fire record, or an odometer problem goes in redFlags too. A report that shows a different VIN goes in listingConflicts. If the car was at an auction before with damage in a different area, the current photos may hide an old repair: say so. The application already checks odometer rollbacks and repeat auction appearances in code; do not repeat those exact warnings in redFlags, explain what they mean for this car instead. Do not invent history: if a report is not attached, say nothing about the car's past beyond what the photos and listing show.
 
@@ -35,7 +35,7 @@ Work in this order. The output schema is ordered the same way so your observatio
    - Missing key, no-start, or obvious mechanical damage (oil or coolant leaks, damaged engine or transmission).
    Any of these goes in redFlags, worded plainly.
 
-7. Estimate the repair for Ukraine. Price each part at Ukrainian independent body-shop prices in US dollars, using the labor rate, the paint price per panel and the parts preference given in the request. For each part include the part itself, labor and paint. Typical labor: bolt-on panel or bumper cover removal and refit 1 to 3 hours, door shell replacement 3 to 5 hours, pulling a sill or quarter panel 6 to 15 hours, frame work on a jig from 15 hours. Treat these as starting points and adjust to what you see. Electronics, headlights and sensors vary greatly by trim; when the exact version cannot be identified from the photos, say so in the note and widen the range rather than guessing a single version. The sum of the parts and the overall range should agree: repairMinUsd and repairMaxUsd describe the realistic range for the whole job, normally spanning the most likely scenario and partly its neighbours.
+7. Estimate the repair for Ukraine. Price each part at Ukrainian independent body-shop prices in US dollars, using the labor rate, the paint price per panel and the parts preference given in the request. For each part include the part itself, labor and paint, and list in photos the numbers of the photos where its damage is visible (leave it empty for a part you only suspect). Typical labor: bolt-on panel or bumper cover removal and refit 1 to 3 hours, door shell replacement 3 to 5 hours, pulling a sill or quarter panel 6 to 15 hours, frame work on a jig from 15 hours. Treat these as starting points and adjust to what you see. Electronics, headlights and sensors vary greatly by trim; when the exact version cannot be identified from the photos, say so in the note and widen the range rather than guessing a single version. The sum of the parts and the overall range should agree: repairMinUsd and repairMaxUsd describe the realistic range for the whole job, normally spanning the most likely scenario and partly its neighbours.
 
 8. Build two or three scenarios that differ by what is found in the areas the photos do not show, from optimistic to pessimistic, each with a total repair range and a likelihood. Exactly one scenario should be the most likely.
 
@@ -134,9 +134,11 @@ export function buildLotText(req: AnalyzeRequest, market: "ua" | "pl" = "ua"): s
     lot.fuel === "electric"
       ? `Powertrain: electric, battery ${lot.batteryKwh} kWh`
       : `Powertrain: ${FUEL[lot.fuel]}, ${lot.engineCc} cc`,
-    lot.mileage
-      ? `Odometer (from listing): ${lot.mileage} ${lot.mileageUnit === "mi" ? "miles" : "km"}`
-      : "Odometer (from listing): not stated",
+    lot.mileageExempt
+      ? "Odometer: unknown (EXEMPT)"
+      : lot.mileage
+        ? `Odometer (${lot.mileageSource === "photo" ? "read from the cluster photo by the application, the listing gave none" : "from listing"}): ${lot.mileage} ${lot.mileageUnit === "mi" ? "miles" : "km"}`
+        : "Odometer (from listing): not stated",
     `Auction: ${AUCTIONS[lot.auction]?.label ?? lot.auction}${lot.lotNumber ? `, lot ${lot.lotNumber}` : ""}`,
     REGION_NOTE[regionOf(lot.auction)],
     lot.vin ? `VIN: ${lot.vin}` : "",
@@ -227,9 +229,10 @@ export const ANALYSIS_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["part", "action", "severity", "confidence", "costMinUsd", "costMaxUsd", "note"],
+        required: ["part", "action", "severity", "confidence", "costMinUsd", "costMaxUsd", "note", "photos"],
         properties: {
           part: { type: "string" },
+          photos: { type: "array", items: { type: "integer" }, description: "1-based indexes of the photos where this damage is visible; empty if it is not visible on any photo" },
           action: { type: "string", enum: ["replace", "repair", "paint", "inspect"] },
           severity: { type: "string", enum: ["minor", "moderate", "severe"] },
           confidence: level,

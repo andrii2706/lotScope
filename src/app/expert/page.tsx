@@ -1,9 +1,9 @@
 "use client";
 
-import { Download, GraduationCap, Plus, Trash2, Wrench } from "lucide-react";
+import { ArrowRight, Download, GraduationCap, Plus, Trash2, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Field, PageHeader, Select } from "@/components/ui";
+import { Button, Field, PageHeader, Select, Loader } from "@/components/ui";
 import { lotTitle } from "@/lib/shared/labels";
 import { LESSON_TAGS, MAX_PROMPT_LESSONS } from "@/lib/shared/lessons";
 import { removeLesson, saveLesson, setLessonActive, useLessons } from "@/lib/client/lessons";
@@ -23,7 +23,7 @@ export default function ExpertPage() {
   const [newTag, setNewTag] = useState(LESSON_TAGS[0]);
   const [error, setError] = useState("");
 
-  if (!hydrated) return <p className="text-sm text-muted">{t("Завантажую…")}</p>;
+  if (!hydrated) return <Loader />;
 
   const s = expertStats(reports);
   const active = lessons.filter((l) => l.active).length;
@@ -116,7 +116,7 @@ export default function ExpertPage() {
       {adding && (
         <section className="card mt-5 p-5 sm:p-6">
           <Field label={t("Новий урок")} hint={t("Одне загальне правило з причиною. Модель застосує його, коли ситуація збігається.")}>
-            <textarea className="control min-h-24" value={rule} onChange={(e) => setRule(e.target.value)} />
+            <textarea className="textarea w-full min-h-24" value={rule} onChange={(e) => setRule(e.target.value)} />
           </Field>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-sm font-bold">
@@ -213,7 +213,7 @@ export default function ExpertPage() {
                     <span className="block truncate font-bold">{lotTitle(r.lot)}</span>
                     <span className="text-xs text-muted">{new Date(r.createdAt).toLocaleDateString(localeOf())}</span>
                   </span>
-                  <span className="shrink-0 text-sm font-bold text-accent-text">{t("Перевірити →")}</span>
+                  <span className="shrink-0 text-sm font-bold text-accent-text">{t("Перевірити")} <ArrowRight className="inline size-4" /></span>
                 </Link>
               </li>
             ))}

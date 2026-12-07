@@ -19,7 +19,7 @@ const range = (min: unknown, max: unknown) => {
   return a <= b ? ([a, b] as const) : ([b, a] as const);
 };
 
-export function normalizeAnalysis(raw: unknown): Analysis {
+export function normalizeAnalysis(raw: unknown, photoCount = 30): Analysis {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
 
   const damagedParts: DamagedPart[] = (Array.isArray(r.damagedParts) ? r.damagedParts : [])
@@ -34,6 +34,7 @@ export function normalizeAnalysis(raw: unknown): Analysis {
         costMinUsd,
         costMaxUsd,
         note: str(p?.note, 400),
+        photos: [...new Set((Array.isArray(p?.photos) ? p.photos : []).map((n) => Math.round(Number(n))).filter((n) => Number.isFinite(n) && n >= 1 && n <= photoCount))].slice(0, 8),
       };
     })
     .filter((p: DamagedPart) => p.part);

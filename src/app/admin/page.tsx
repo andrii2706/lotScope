@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Notice, PageHeader, Segmented } from "@/components/ui";
+import { Notice, PageHeader, Segmented, Loader } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { userMessage } from "@/lib/shared/errors";
 import type { AdminOverview } from "@/types/admin";
 import { CreateCompany } from "@/components/admin/CreateCompany";
+import { DemoCompany } from "@/components/admin/DemoCompany";
 import { CompanyTable } from "@/components/admin/CompanyTable";
 import { AdminLog } from "@/components/admin/AdminLog";
 import { t } from "@/lib/shared/i18n";
@@ -49,7 +50,7 @@ export default function AdminPage() {
       </Notice>
     );
   }
-  if (!data) return <p className="text-sm text-muted">{t("Завантажую…")}</p>;
+  if (!data) return <Loader />;
   const item = data.totals;
 
   return (
@@ -90,6 +91,7 @@ export default function AdminPage() {
       />
 
       {tab === "teams" && <CreateCompany onCreate={post} />}
+      {tab === "teams" && <DemoCompany onCreate={post} />}
       {(tab === "teams" || tab === "personal") && <CompanyTable companies={data.companies} kind={tab} />}
       {tab === "log" && <AdminLog />}
     </div>

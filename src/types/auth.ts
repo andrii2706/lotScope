@@ -11,7 +11,9 @@ export type Permission =
   | "expert"
   | "team"
   | "activity"
-  | "settings";
+  | "clients"
+  | "settings"
+  | "audit";
 
 export interface Actor {
   role: Role;

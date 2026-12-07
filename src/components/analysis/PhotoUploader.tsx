@@ -1,6 +1,6 @@
 "use client";
 
-import { ImagePlus, LoaderCircle, X } from "lucide-react";
+import { Camera, ImagePlus, LoaderCircle, ScanEye, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Lightbox } from "@/components/ui/Lightbox";
 import { MAX_PHOTOS } from "@/lib/shared/defaults";
@@ -15,12 +15,15 @@ export function PhotoUploader({
   photos,
   onChange,
   disabled,
+  marks = {},
 }: {
   photos: PreparedPhoto[];
   onChange: (photos: PreparedPhoto[]) => void;
   disabled?: boolean;
+  marks?: Record<number, string>;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -111,19 +114,46 @@ export function PhotoUploader({
           e.target.value = "";
         }}
       />
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={(e) => {
+          if (e.target.files) void add(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {!full && (
+        <button
+          type="button"
+          disabled={disabled || busy}
+          onClick={() => cameraRef.current?.click()}
+          className="mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line2 bg-surface text-sm font-semibold transition hover:bg-panel2 disabled:opacity-60 sm:hidden"
+        >
+          <Camera className="size-4" /> {t("Зняти на камеру")}
+        </button>
+      )}
 
       {error && <p className="mt-2 text-sm font-semibold text-bad">{error}</p>}
 
       {photos.length > 0 && (
         <ul className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
           {photos.map((photo, i) => (
-            <li key={photo.id} className="group relative overflow-hidden rounded-xl border border-line2">
+            <li key={photo.id} className={`group relative overflow-hidden rounded-xl border ${marks[i] ? "border-secondary ring-2 ring-secondary" : "border-line2"}`}>
               <button type="button" aria-label={t("Збільшити фото {v0}", { v0: i + 1 })} onClick={() => setZoom(i)} className="block w-full cursor-zoom-in">
                 <img src={photo.thumb} alt={t("Фото {v0}", { v0: i + 1 })} className="aspect-[4/3] w-full object-cover" />
               </button>
               <span className="absolute left-1.5 top-1.5 rounded-md bg-scrim px-1.5 text-[11px] font-bold leading-5 text-white backdrop-blur">
                 {i + 1}
               </span>
+              {marks[i] && (
+                <span className="absolute bottom-1.5 left-1.5 flex max-w-[calc(100%-12px)] items-center gap-1 truncate rounded-md bg-secondary px-1.5 text-[11px] font-bold leading-5 text-secondary-content">
+                  <ScanEye className="size-3.5 shrink-0" />
+                  {marks[i]}
+                </span>
+              )}
               <button
                 type="button"
                 disabled={disabled}

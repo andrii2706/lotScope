@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { CostBar, CostTable } from "@/components/report/CostTable";
 import { ScoreRing } from "@/components/report/ScoreRing";
+import { DecisionCard } from "@/components/report/DecisionCard";
+import type { WhyContext } from "@/lib/shared/costWhy";
 import { money, moneyRange, usd } from "@/lib/shared/calc";
 import { partRange } from "@/lib/shared/partsPricing";
 import {
@@ -15,6 +17,7 @@ import {
   formatDate,
   lotTitle,
 } from "@/lib/shared/labels";
+import { PhotoCheck } from "./PhotoCheck";
 import type { CostResult } from "@/types/pricing";
 import type { Report, Settings } from "@/types/report";
 import { t, localeOf, fmtNum } from "@/lib/shared/i18n";
@@ -25,15 +28,19 @@ export function PrintReport({
   cost,
   facts,
   description,
+  client,
+  why,
 }: {
   report: Report;
   settings: Settings;
   cost: CostResult;
   facts: string[][];
   description: string[];
+  client?: boolean;
+  why?: WhyContext;
 }) {
   const { lot, analysis } = report;
-  const verdict = VERDICT[analysis.verdict];
+  const verdict = VERDICT[analysis.verdict] ?? VERDICT.caution;
   const bid = report.overrides.bidUsd ?? lot.bidUsd;
   const hasMarket = cost.marketPriceUsd > 0;
   const scenarioMax = Math.max(1, ...analysis.scenarios.map((s) => s.repairMaxUsd));
@@ -66,6 +73,8 @@ export function PrintReport({
           <b className="text-warn">{t("Демо-звіт: це не аналіз ваших фото.")}</b> {t("Опис пошкоджень і вилка ремонту — заздалегідь підготовлений приклад. Розрахунок розмитнення та ціни під ключ зроблено за введеними даними лота.")}
         </p>
       )}
+
+      <DecisionCard report={report} cost={cost} client={client} print />
 
       <section className="mt-5 grid grid-cols-2 gap-6">
         {photos.length > 0 && (
@@ -102,6 +111,8 @@ export function PrintReport({
         </div>
       </section>
 
+      <PhotoCheck lot={lot} analysis={analysis} print />
+
       <section className="mt-5 grid grid-cols-[1.3fr_1fr_1fr] gap-3">
         <div className="avoid-break rounded-xl bg-ink p-4 text-on-ink">
           <p className="text-xs font-bold uppercase tracking-wider opacity-65">{t("Ціна під ключ")}</p>
@@ -110,11 +121,15 @@ export function PrintReport({
           </p>
           <p className="mt-1 text-sm opacity-65">{bid > 0 ? t("при ставці {v0}", { v0: usd(bid) }) : t("без вартості авто")}</p>
         </div>
-        <Tile
-          label={t("Максимальна ставка")}
-          value={hasMarket ? (cost.maxBidUsd ? usd(cost.maxBidUsd) : t("Недосяжно")) : "—"}
-          note={hasMarket ? t("для вигоди {v0} %", { v0: settings.targetSavingsPct }) : t("ринкову ціну не вказано")}
-        />
+        {client ? (
+          <Tile label={t("Ремонт")} value={moneyRange(cost.repairMinUsd, cost.repairMaxUsd, cost)} note={t("вилка за фото")} />
+        ) : (
+          <Tile
+            label={t("Максимальна ставка")}
+            value={hasMarket ? (cost.maxBidUsd ? usd(cost.maxBidUsd) : t("Недосяжно")) : "—"}
+            note={hasMarket ? t("для вигоди {v0} %", { v0: settings.targetSavingsPct }) : t("ринкову ціну не вказано")}
+          />
+        )}
         <Tile
           label={hasMarket && cost.savingsUsd < 0 ? t("Переплата") : t("Вигода для клієнта")}
           value={hasMarket ? `${money(Math.abs(cost.savingsUsd), cost)} (${Math.abs(cost.savingsPct).toFixed(0)} %)` : "—"}
@@ -196,7 +211,7 @@ export function PrintReport({
         <List title={t("Перевірити перед ставкою")} items={analysis.inspectionChecklist} empty="—" dot="bg-muted" />
       </div>
 
-      {report.expert && (
+      {report.expert && !client && (
         <div className="avoid-break mt-6 rounded-xl border border-line px-4 py-3 text-sm">
           <p className="font-extrabold">
             {t("Перевірено експертом СТО:")} {report.expert.expert}
@@ -238,7 +253,7 @@ export function PrintReport({
       <Block title={t("З чого складається ціна під ключ")} flow>
         <CostBar cost={cost} />
         <div className="mt-4">
-          <CostTable cost={cost} editing={false} overrides={report.overrides} onOverride={() => {}} />
+          <CostTable cost={cost} editing={false} overrides={report.overrides} onOverride={() => {}} why={client ? undefined : why} compact={client} />
         </div>
         <p className="mt-2 text-xs leading-relaxed text-muted">
           {cost.currency === "PLN"
@@ -248,7 +263,7 @@ export function PrintReport({
         </p>
       </Block>
 
-      {report.partsSearch && report.partsSearch.parts.some((p) => p.offers.length > 0) && (
+      {!client && report.partsSearch && report.partsSearch.parts.some((p) => p.offers.length > 0) && (
         <Block title={t("Ціни запчастин (Allegro, OLX)")}>
           <table className="w-full text-sm">
             <tbody>

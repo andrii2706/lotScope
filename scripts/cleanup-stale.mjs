@@ -6,6 +6,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dryRun = process.argv.includes("--dry-run");
 
 const STALE = [
+  "undefined/t-login.png",
   "src/app/api/auth/register/route.ts",
   "src/app/api/billing/cancel/route.ts",
   "src/app/api/billing/checkout/route.ts",
@@ -35,6 +36,7 @@ const STALE = [
   "src/components/UserMenu.tsx",
   "src/components/VinDecodeButton.tsx",
   "src/components/VinHistoryPanel.tsx",
+  "src/components/search/MoreFilters.tsx",
   "src/components/ui.tsx",
   "src/lib/api.ts",
   "src/lib/auction.ts",
@@ -109,7 +111,7 @@ for (const rel of STALE) {
   removed.push(rel);
 }
 
-const dirs = ["src/app/api/billing", "src/app/billing", "src/app/register", "src/app/api/auth/register", "src/app/api/analyze/upload", "src/app/api/reports/[id]/pdf"];
+const dirs = ["undefined", "src/app/api/billing", "src/app/billing", "src/app/register", "src/app/api/auth/register", "src/app/api/analyze/upload", "src/app/api/reports/[id]/pdf"];
 for (const rel of dirs) {
   const dir = path.join(root, rel);
   if (fs.existsSync(dir) && !dryRun) fs.rmSync(dir, { recursive: true, force: true });

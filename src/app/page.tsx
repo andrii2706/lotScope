@@ -2,7 +2,7 @@
 
 import { AUCTIONS, AUCTION_NAMES, isEuPlant, regionOf } from "@/lib/shared/auctions";
 import { Combobox } from "@/components/ui/Combobox";
-import { MAKES, modelsFor } from "@/lib/shared/cars";
+import { useMakes, useModels } from "@/lib/client/cars";
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -11,16 +11,21 @@ import { LotFinder } from "@/components/analysis/LotFinder";
 import { MarketPrice } from "@/components/analysis/MarketPrice";
 import { VinDecodeButton } from "@/components/analysis/VinDecodeButton";
 import { PhotoUploader } from "@/components/analysis/PhotoUploader";
+import { MileageAsk, MileageMissing, PhotoNo, PhotoReadPanel } from "@/components/analysis/PhotoReadPanel";
+import { Lightbox } from "@/components/ui/Lightbox";
+import { usePhotoReading } from "@/lib/client/photoRead";
+import { applyReading, defaultUnit, listingMileageEmpty, readingText, takePhotoMileage } from "@/lib/shared/odometer";
+import { ClientPicker } from "@/components/clients/ClientPicker";
 import { VinHistoryPanel } from "@/components/analysis/VinHistoryPanel";
 import { useVinHistory } from "@/lib/client/useVinHistory";
 import { Button, Field, Notice, NumberInput, PageHeader, Segmented, Select, StepCard } from "@/components/ui";
-import { EMPTY_LOT, MAX_PHOTOS } from "@/lib/shared/defaults";
+import { EMPTY_LOT, MAX_PHOTOS, PENDING_ANALYSIS } from "@/lib/shared/defaults";
 import { pricingSettings, usBuiltVin } from "@/lib/shared/calcPl";
 import { fitPhotosForAnalysis, preparePhoto } from "@/lib/client/images";
 import { useLessons } from "@/lib/client/lessons";
 import { refreshMe, useMe } from "@/lib/client/me";
 import { can } from "@/lib/shared/roles";
-import { attachHistoryDocs, getSettings, localHistoryDocs, saveReport } from "@/lib/client/store";
+import { attachHistoryDocs, deleteReport, getSettings, localHistoryDocs, saveReport } from "@/lib/client/store";
 import { userMessage, responseMessage } from "@/lib/shared/errors";
 import type { Comparables, LotLookupResponse } from "@/types/auction";
 import type { AnalyzeRequest, AnalyzeResponse, HistoryFile, LotInput, Report, AnalyzeStatus } from "@/types/report";
@@ -40,6 +45,7 @@ export default function NewAnalysisPage() {
   const [cardOpen, setCardOpen] = useState(false);
   const [history, setHistory] = useState<HistoryFile[]>([]);
   const [comparables, setComparables] = useState<Comparables | null>(null);
+  const [clientId, setClientId] = useState(() => (typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("client") ?? "").slice(0, 40)));
   const vinState = useVinHistory(lot.vin);
   const activeLessons = useLessons().filter((l) => l.active).length;
   const me = useMe();
@@ -66,6 +72,44 @@ export default function NewAnalysisPage() {
 
   const set = <K extends keyof LotInput>(key: K, value: LotInput[K]) =>
     setLot((prev) => ({ ...prev, [key]: value }));
+
+  const makes = useMakes();
+  const models = useModels(lot.make, makes, lot.year, lot.year);
+  const [kept, setKept] = useState<string[]>([]);
+  const [askMileage, setAskMileage] = useState(false);
+  const [peek, setPeek] = useState<number | null>(null);
+  const reading = usePhotoReading(photos, Boolean(status?.configured) && !loading, lot.mileageUnit || defaultUnit(lot.auction), (found) => {
+    setLot((prev) => {
+      const { patch } = applyReading(prev, found);
+      return Object.keys(patch).length > 0 ? { ...prev, ...patch } : prev;
+    });
+    if (found.vin) setCardOpen(true);
+  });
+  const readResult = reading.status === "done" ? applyReading(lot, reading.reading) : null;
+  const mileageConflict = readResult?.mileageConflict && !kept.includes(`${reading.key}:mileage`) ? readResult.mileageConflict : null;
+  const vinConflict = readResult?.vinConflict && !kept.includes(`${reading.key}:vin`) ? readResult.vinConflict : null;
+  const marks: Record<number, string> = {};
+  if (reading.status === "done") {
+    const { odometer, vin } = reading.reading;
+    if (odometer?.photo) marks[odometer.photo - 1] = readingText(odometer.value, odometer.unit);
+    if (vin?.photo) marks[vin.photo - 1] = marks[vin.photo - 1] ? `${marks[vin.photo - 1]} · VIN` : "VIN";
+  }
+  const setMileage = (value: number) =>
+    setLot((prev) => ({
+      ...prev,
+      mileage: value,
+      mileageSource: undefined,
+      mileagePhoto: undefined,
+      mileageListed: undefined,
+      mileageListedUnit: undefined,
+      mileageExempt: value > 0 ? undefined : prev.mileageExempt,
+    }));
+  const focusMileage = () => {
+    setAskMileage(false);
+    const box = document.getElementById("lot-mileage");
+    box?.scrollIntoView({ behavior: "smooth", block: "center" });
+    box?.querySelector("input")?.focus({ preventScroll: true });
+  };
 
   async function applyFound(result: LotLookupResponse) {
     if (result.lot) {
@@ -123,8 +167,13 @@ export default function NewAnalysisPage() {
     },
   ];
 
-  async function submit() {
+  async function submit(force = false) {
     if (!ready || loading) return;
+    if (!force && listingMileageEmpty(lot)) {
+      setAskMileage(true);
+      return;
+    }
+    setAskMileage(false);
     setLoading(true);
     setStage(0);
     setError("");
@@ -148,6 +197,39 @@ export default function NewAnalysisPage() {
       if (body.length > MAX_REQUEST_CHARS) {
         throw new Error(t("Фото та файли історії разом завеликі для одного запиту. Приберіть кілька фото або великий PDF і спробуйте ще раз."));
       }
+      if (can(me.status === "ready" ? me.user : null, "save")) {
+        const shell = {
+          id: `tmp-${crypto.randomUUID().slice(0, 8)}`,
+          createdAt: new Date().toISOString(),
+          lot,
+          photos: photos.slice(0, STORED_PHOTOS).map((p, i) => (i === 0 ? p.cover : p.thumb)),
+          analysis: PENDING_ANALYSIS,
+          overrides: {},
+          demo: false,
+          model: "",
+          comparables,
+          historyFiles: history.map((h) => h.name),
+          vinHistory,
+          clientId: clientId || null,
+          status: "pending" as const,
+          pending: true,
+        };
+        const saved = await saveReport(shell, true);
+        if (history.length) await attachHistoryDocs(saved.id, history).catch(() => []);
+        const started = await fetch("/api/analyze/jobs", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ...payload, reportId: saved.id }),
+        });
+        const startedData = (await started.json().catch(() => null)) as { error?: string } | null;
+        if (!started.ok || startedData?.error) {
+          deleteReport(saved.id);
+          throw new Error(responseMessage("/api/analyze/jobs", started.status, startedData, t("Не вдалося запустити аналіз. Спробуйте ще раз.")));
+        }
+        void refreshMe();
+        router.push(`/report/${saved.id}`);
+        return;
+      }
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -162,7 +244,7 @@ export default function NewAnalysisPage() {
       const report: Report = {
         id: `tmp-${crypto.randomUUID().slice(0, 8)}`,
         createdAt: new Date().toISOString(),
-        lot,
+        lot: { ...lot, ...(data.lotPatch ?? {}) },
         photos: photos.slice(0, STORED_PHOTOS).map((p, i) => (i === 0 ? p.cover : p.thumb)),
         analysis: data.analysis,
         overrides: {},
@@ -171,6 +253,7 @@ export default function NewAnalysisPage() {
         comparables,
         historyFiles: history.map((h) => h.name),
         vinHistory,
+        clientId: clientId || null,
       };
       let saved = report;
       let notSaved = false;
@@ -222,6 +305,7 @@ export default function NewAnalysisPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
         <div className="space-y-5">
           <LotFinder onFound={applyFound} disabled={loading} />
+          {can(me.status === "ready" ? me.user : null, "clients") && <ClientPicker value={clientId} onChange={setClientId} disabled={loading} />}
 
           <StepCard
             id="step-photos"
@@ -231,7 +315,18 @@ export default function NewAnalysisPage() {
             done={photosDone}
             badge="required"
           >
-            <PhotoUploader photos={photos} onChange={setPhotos} disabled={loading} />
+            <PhotoUploader photos={photos} onChange={setPhotos} disabled={loading} marks={marks} />
+            <PhotoReadPanel
+              state={reading}
+              lot={lot}
+              mileageConflict={mileageConflict}
+              vinConflict={vinConflict}
+              onTakeMileage={() => mileageConflict && setLot((prev) => ({ ...prev, ...takePhotoMileage(prev, mileageConflict) }))}
+              onKeepMileage={() => setKept((prev) => [...prev, `${reading.key}:mileage`])}
+              onTakeVin={() => vinConflict && setLot((prev) => ({ ...prev, vin: vinConflict.value, vinSource: "photo", vinPhoto: vinConflict.photo || undefined }))}
+              onKeepVin={() => setKept((prev) => [...prev, `${reading.key}:vin`])}
+              onPeek={setPeek}
+            />
           </StepCard>
 
           <StepCard
@@ -244,10 +339,10 @@ export default function NewAnalysisPage() {
           >
             <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-6">
               <Field label={t("Марка")} required className="sm:col-span-2">
-                <Combobox options={MAKES} placeholder="BMW" value={lot.make} onChange={(v) => set("make", v)} />
+                <Combobox options={makes} minChars={0} placeholder="BMW" value={lot.make} onChange={(v) => set("make", v)} />
               </Field>
               <Field label={t("Модель")} required className="sm:col-span-3">
-                <Combobox options={modelsFor(lot.make)} placeholder="330i Gran Turismo xDrive" value={lot.model} onChange={(v) => set("model", v)} />
+                <Combobox options={models} minChars={0} placeholder="330i Gran Turismo xDrive" value={lot.model} onChange={(v) => set("model", v)} />
               </Field>
               <Field label={t("Рік")} required className="col-span-2 sm:col-span-1">
                 <NumberInput value={lot.year} onChange={(v) => set("year", Math.round(v))} min={1980} />
@@ -275,13 +370,21 @@ export default function NewAnalysisPage() {
                 </Field>
               )}
 
-              <Field label={t("Пробіг")} className="sm:col-span-3">
-                <NumberInput
-                  value={lot.mileage}
-                  onChange={(v) => set("mileage", v)}
-                  suffix={lot.mileageUnit === "mi" ? t("миль") : t("км")}
-                />
-              </Field>
+              <div id="lot-mileage" className="sm:col-span-3">
+                <Field label={t("Пробіг")}>
+                  <NumberInput
+                    value={lot.mileage}
+                    onChange={setMileage}
+                    suffix={lot.mileageUnit === "mi" ? t("миль") : t("км")}
+                  />
+                </Field>
+                {lot.mileageSource === "photo" && (
+                  <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                    {t("Прочитано з фото — перевірте")}
+                    <PhotoNo photo={lot.mileagePhoto ?? 0} onPeek={setPeek} />
+                  </p>
+                )}
+              </div>
               <Segmented
                 className="sm:col-span-3"
                 label={t("Одиниці пробігу")}
@@ -292,6 +395,13 @@ export default function NewAnalysisPage() {
                   { value: "km", label: t("Кілометри") },
                 ]}
               />
+              {(lot.mileageExempt || listingMileageEmpty(lot)) && (
+                <MileageMissing
+                  state={reading}
+                  exempt={lot.mileageExempt === true}
+                  onExempt={(value) => setLot((prev) => ({ ...prev, mileageExempt: value || undefined, ...(value ? { mileage: 0, mileageSource: undefined, mileagePhoto: undefined } : {}) }))}
+                />
+              )}
             </div>
           </StepCard>
 
@@ -387,7 +497,7 @@ export default function NewAnalysisPage() {
                 </Field>
                 <Field label={t("Номер лота")} className="col-span-2 sm:col-span-3">
                   <input
-                    className="control"
+                    className="input w-full"
                     value={lot.lotNumber}
                     onChange={(e) => set("lotNumber", e.target.value)}
                   />
@@ -395,11 +505,20 @@ export default function NewAnalysisPage() {
 
                 <Field label="VIN" className="col-span-2 sm:col-span-3">
                   <input
-                    className="control uppercase"
+                    className="input w-full uppercase"
                     maxLength={17}
                     value={lot.vin}
-                    onChange={(e) => set("vin", e.target.value.toUpperCase())}
+                    onChange={(e) => {
+                      const vin = e.target.value.toUpperCase();
+                      setLot((prev) => ({ ...prev, vin, vinSource: undefined, vinPhoto: undefined }));
+                    }}
                   />
+                  {lot.vinSource === "photo" && (
+                    <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                      {t("Прочитано з фото — перевірте")}
+                      <PhotoNo photo={lot.vinPhoto ?? 0} onPeek={setPeek} />
+                    </span>
+                  )}
                   <VinDecodeButton
                     vin={lot.vin}
                     onDecoded={(d) =>
@@ -452,7 +571,7 @@ export default function NewAnalysisPage() {
 
                 <Field label={t("Нотатки для аналізу")} className="col-span-2 sm:col-span-6">
                   <textarea
-                    className="control min-h-24"
+                    className="textarea w-full min-h-24"
                     placeholder={t("Усе, що відомо понад картку лота: слова брокера, огляд на місці тощо.")}
                     value={lot.notes}
                     onChange={(e) => set("notes", e.target.value)}
@@ -488,7 +607,7 @@ export default function NewAnalysisPage() {
           </StepCard>
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-8 lg:self-start">
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <div className="card rise p-5">
             <p className="text-[13px] font-medium text-muted">{t("Готовність")}</p>
             <p className="mt-1 text-base font-semibold leading-tight">{hint}</p>
@@ -540,9 +659,14 @@ export default function NewAnalysisPage() {
               </div>
             )}
 
-            <Button size="lg" className="mt-4 hidden w-full lg:inline-flex" disabled={!ready || loading} onClick={submit}>
+            <Button size="lg" className="mt-4 hidden w-full lg:inline-flex" disabled={!ready || loading} onClick={() => submit()}>
               {t("Проаналізувати лот")} <ArrowRight className="size-5" />
             </Button>
+            {askMileage && (
+              <div className="hidden lg:block">
+                <MileageAsk onFill={focusMileage} onSkip={() => submit(true)} />
+              </div>
+            )}
             {activeLessons > 0 && (
               <p className="mt-2.5 text-center text-xs text-muted">{t("Модель врахує уроків експерта СТО:")} {activeLessons}</p>
             )}
@@ -565,10 +689,19 @@ export default function NewAnalysisPage() {
       </div>
 
       <div className="no-print fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur-xl lg:hidden">
-        <Button size="lg" className="w-full" disabled={!ready || loading} onClick={submit}>
+        {askMileage && (
+          <div className="-mt-3 mb-3">
+            <MileageAsk onFill={focusMileage} onSkip={() => submit(true)} />
+          </div>
+        )}
+        <Button size="lg" className="w-full" disabled={!ready || loading} onClick={() => submit()}>
           {ready ? t("Проаналізувати лот") : hint} {ready && <ArrowRight className="size-5" />}
         </Button>
       </div>
+
+      {peek !== null && photos[peek] && (
+        <Lightbox images={photos.map((p) => `data:image/jpeg;base64,${p.data}`)} index={peek} onClose={() => setPeek(null)} onIndex={setPeek} />
+      )}
 
       {loading && (
         <div

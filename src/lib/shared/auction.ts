@@ -144,7 +144,7 @@ function engineCc(v: unknown): number {
   return 0;
 }
 
-function fuel(v: unknown): FuelType | undefined {
+export function fuel(v: unknown): FuelType | undefined {
   const s = asText(v).toLowerCase();
   if (!s) return undefined;
   if (s.includes("electric") && !s.includes("hybrid")) return "electric";

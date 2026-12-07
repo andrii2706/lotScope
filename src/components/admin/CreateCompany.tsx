@@ -35,11 +35,11 @@ export function CreateCompany({ onCreate }: { onCreate: (b: Record<string, unkno
       <form onSubmit={submit} noValidate className="mt-3 flex flex-wrap items-end gap-3">
         <label className="min-w-56 flex-1">
           <span className="mb-1.5 block text-[13px] font-medium text-ink">{t("Назва")}</span>
-          <input className="control" required aria-invalid={problem.includes(t("назву"))} value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="input w-full" required aria-invalid={problem.includes(t("назву"))} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="min-w-56 flex-1">
           <span className="mb-1.5 block text-[13px] font-medium text-ink">{t("Пошта адміністратора")}</span>
-          <input className="control" type="email" autoComplete="off" required aria-invalid={problem.includes(t("пошту"))} value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="input w-full" type="email" autoComplete="off" required aria-invalid={problem.includes(t("пошту"))} value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <Segmented
           className="min-w-56"
