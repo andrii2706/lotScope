@@ -10,7 +10,8 @@ import { t } from "../shared/i18n.ts";
 const PREFS_KEY = "lotscope.prefs.v1";
 const LOCAL_KEYS = ["theme", "expertName"] as const;
 
-type Prefs = Pick<Settings, (typeof LOCAL_KEYS)[number]>;
+type Prefs = Pick<Settings, (typeof LOCAL_KEYS)[number]> & { themeSet?: boolean };
+const localOf = (p: Prefs): Pick<Settings, (typeof LOCAL_KEYS)[number]> => ({ theme: p.theme, expertName: p.expertName });
 
 interface State {
   loaded: boolean;
@@ -32,7 +33,7 @@ const NO_REPORTS: Report[] = [];
 
 function notify() {
   combinedReports = [...ephemeral, ...state.server.filter((r) => !ephemeral.some((e) => e.id === r.id))];
-  combinedSettings = { ...DEFAULT_SETTINGS, ...state.remote, ...readPrefs() };
+  combinedSettings = { ...DEFAULT_SETTINGS, ...state.remote, ...localOf(readPrefs()) };
   listeners.forEach((l) => l());
 }
 
@@ -45,7 +46,8 @@ function readPrefs(): Prefs {
   } catch {
     stored = {};
   }
-  prefs = { theme: stored.theme ?? DEFAULT_SETTINGS.theme, expertName: stored.expertName ?? "" };
+  const chosen = stored.themeSet === true && (stored.theme === "light" || stored.theme === "dark" || stored.theme === "system");
+  prefs = { theme: chosen ? stored.theme! : DEFAULT_SETTINGS.theme, expertName: stored.expertName ?? "", themeSet: chosen };
   return prefs;
 }
 
@@ -100,7 +102,7 @@ export function useSettings(): Settings {
   return useSyncExternalStore(
     subscribe,
     () => {
-      if (!state.loaded && combinedSettings === DEFAULT_SETTINGS) combinedSettings = { ...DEFAULT_SETTINGS, ...readPrefs() };
+      if (!state.loaded && combinedSettings === DEFAULT_SETTINGS) combinedSettings = { ...DEFAULT_SETTINGS, ...localOf(readPrefs()) };
       return combinedSettings;
     },
     () => DEFAULT_SETTINGS,
@@ -120,11 +122,12 @@ export function useHydrated(): boolean {
 }
 
 export function getSettings(): Settings {
-  return combinedSettings === DEFAULT_SETTINGS ? { ...DEFAULT_SETTINGS, ...readPrefs() } : combinedSettings;
+  return combinedSettings === DEFAULT_SETTINGS ? { ...DEFAULT_SETTINGS, ...localOf(readPrefs()) } : combinedSettings;
 }
 
 export function saveSettings(settings: Settings): Promise<void> {
-  const nextPrefs: Prefs = { theme: settings.theme, expertName: settings.expertName };
+  const current = readPrefs();
+  const nextPrefs: Prefs = { theme: settings.theme, expertName: settings.expertName, themeSet: current.themeSet || settings.theme !== current.theme };
   writePrefs(nextPrefs);
   const remote = { ...settings } as Partial<Settings>;
   for (const key of LOCAL_KEYS) delete remote[key];
