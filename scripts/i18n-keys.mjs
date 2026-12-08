@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-
+import { fileURLToPath } from "node:url";
 const CYR = /[А-Яа-яІіЇїЄєҐґ]/;
-const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "src");
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src");
 const SKIP = /lib[\\/]server[\\/](mail|prompt|demo|demoSeed|autoria)\.ts$|lib[\\/]shared[\\/](calc|autoriaMatch|i18n|auctionFees|copyright|cars)\.ts$|lib[\\/]shared[\\/]i18n[\\/]|config[\\/]brand\.ts$|app[\\/]layout\.tsx$/;
 const IGNORE = /_KEY|DATABASE_URL|Postgres|бази з такою назвою|база не відповідає|Claude Console|^used original|^new aftermarket|^new original|не пройшов перевірку типу/;
 const TABLES = /lib[\\/]shared[\\/](lotText|lessons)\.ts$|config[\\/]analysis\.ts$/;

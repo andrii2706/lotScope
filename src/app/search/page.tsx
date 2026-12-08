@@ -296,20 +296,31 @@ export default function SearchPage() {
                 <LotRows lots={lots} unit={unit} clientId={clientId} />
               )}
 
-              {page < pages && (
-                <div className="flex flex-wrap items-center justify-center gap-3 border-t border-line px-4 py-4">
-                  <Button type="button" variant="secondary" disabled={busy} onClick={() => load(page + 1)}>
-                    {busy && <LoaderCircle className="size-4 animate-spin" />}
-                    {t("Показати ще")}
-                  </Button>
-                  <span className="text-[13px] text-muted">{t("Сторінка {v0} з {v1}", { v0: page, v1: pages })}</span>
-                </div>
+              {pages > 1 && (
+                <nav
+                  aria-label={t("Сторінки")}
+                  className="flex flex-col items-center gap-3 border-t border-line px-4 py-4 sm:flex-row sm:justify-center"
+                >
+                  {page < pages && (
+                    <button
+                      type="button"
+                      className="btn btn-outline w-full sm:w-auto"
+                      disabled={busy}
+                      onClick={() => load(page + 1)}
+                    >
+                      {busy && <LoaderCircle className="size-4 animate-spin" />}
+                      {t("Показати ще")}
+                    </button>
+                  )}
+                  <span className="text-[13px] text-muted tabular-nums">
+                    {t("Сторінка {v0} з {v1}", { v0: page, v1: pages })}
+                  </span>
+                </nav>
               )}
             </section>
           </div>
         </>
       )}
-
       {!result && !error && (
         <p className="mt-6 text-sm text-muted">
           {t("Почніть з марки. Решта фільтрів за бажанням: що менше обмежень, то більше лотів.")}
