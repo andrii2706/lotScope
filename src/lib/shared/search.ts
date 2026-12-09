@@ -267,6 +267,42 @@ export function paginationOf(raw: unknown): { page: number; totalPages: number; 
     total: Math.round(num(p.total)),
   };
 }
+export async function findMatchingPage(
+  initialRaw: unknown,
+  startPage: number,
+  filters: SearchFilters,
+  looseModel: boolean,
+  fetchNext: (page: number) => Promise<unknown>,
+  maxRequests = 5,
+  deadline = Infinity,
+) {
+  let raw = initialRaw;
+  let page = startPage;
+  let requests = 1;
+  let pagination = paginationOf(raw);
+  let lots = sortLots(
+    filterLots(activeFrom(raw), filters, looseModel),
+    filters.sort,
+  );
+
+  while (
+    requests < maxRequests &&
+    Date.now() < deadline &&
+    lots.length === 0 &&
+    page < Math.min(pagination.totalPages, 200)
+  ) {
+    raw = await fetchNext(page + 1);
+    page++;
+    requests++;
+    pagination = paginationOf(raw);
+    lots = sortLots(
+      filterLots(activeFrom(raw), filters, looseModel),
+      filters.sort,
+    );
+  }
+
+  return { raw, page, pagination, lots };
+}
 
 export type FilterGroup = FacetKey | "provider" | "miles" | "bid" | "acv" | "fresh";
 
@@ -392,6 +428,37 @@ export function toggleValue<T>(list: T[], value: T): T[] {
 
 export function providerOnly(f: SearchFilters): SearchFilters {
   return { ...NO_FILTERS, make: f.make, model: f.model, yearFrom: f.yearFrom, yearTo: f.yearTo, auction: f.auction, sort: f.sort };
+}
+export function providerParams(
+  f: SearchFilters,
+  page: number,
+  perPage: number,
+): Record<string, string | number | string[]> {
+  const params: Record<string, string | number | string[]> = {
+    make: f.make,
+    page,
+    per_page: perPage,
+  };
+
+  if (f.yearFrom) params.year_from = f.yearFrom;
+  if (f.yearTo) params.year_to = f.yearTo;
+
+  if (f.auction !== "all") {
+    params.auction_names = [AUCTIONS[f.auction].provider];
+  }
+
+  if (f.minMiles) params.odometer_from = f.minMiles;
+  if (f.maxMiles) params.odometer_to = f.maxMiles;
+
+  if (f.maxBidUsd) {
+    params.current_bid_from = 0;
+    params.current_bid_to = f.maxBidUsd;
+  }
+
+  if (f.acvFrom) params.estimate_retail_from = f.acvFrom;
+  if (f.acvTo) params.estimate_retail_to = f.acvTo;
+
+  return params;
 }
 
 type Raw = Record<string, unknown>;
