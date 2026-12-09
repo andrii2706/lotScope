@@ -1,7 +1,7 @@
 import { ProviderError, auctionConfigured, callProvider } from "@/lib/server/provider";
 import { priceStats, salePricesFrom } from "@/lib/shared/auction";
-import { activeFrom, auctionSearchLinks, filterLots, listFrom, normalizeFilters, paginationOf, providerOnly, sampleKeys, sortLots } from "@/lib/shared/search";
-import { AUCTIONS, SEARCHABLE, regionOf } from "@/lib/shared/auctions";
+import { auctionSearchLinks, findMatchingPage, listFrom, normalizeFilters, providerParams, sampleKeys } from "@/lib/shared/search";
+import { SEARCHABLE, regionOf } from "@/lib/shared/auctions";
 import { requireUser } from "@/lib/server/auth";
 import { fail } from "@/lib/server/http";
 import { route } from "@/lib/server/route";
@@ -12,6 +12,7 @@ export const maxDuration = 60;
 
 const PER_PAGE = 50;
 const MAX_RESULTS = 60;
+const MAX_PAGE_REQUESTS = 5;
 
 const int = (v: unknown, min: number, max: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : 0;
@@ -39,10 +40,7 @@ async function handlePOST(request: Request) {
   if (!base.configured) return Response.json(base);
 
   const page = int(body.page, 1, 200) || 1;
-  const params: Record<string, string | number | string[]> = { make: filters.make, page, per_page: PER_PAGE };
-  if (filters.yearFrom) params.year_from = filters.yearFrom;
-  if (filters.yearTo) params.year_to = filters.yearTo;
-  if (filters.auction !== "all") params.auction_names = [AUCTIONS[filters.auction].provider];
+  const params = providerParams(filters, page, PER_PAGE);
 
   const comparableParams: Record<string, string | number> = { make: filters.make, page: 1, per_page: PER_PAGE };
   if (filters.model) comparableParams.model = filters.model.split(/\s+/)[0];
@@ -54,32 +52,83 @@ async function handlePOST(request: Request) {
   try {
     let loose = body.loose === true || !filters.model;
     let raw: unknown;
+    let requests = 0;
+    const deadline = Date.now() + 35_000;
+    const remainingTimeout = () =>
+      Math.max(1, Math.min(20_000, deadline - Date.now()));
     if (!loose) {
-      raw = await callProvider("/api/v2/get-active-lots", { ...params, model: filters.model });
+      requests++;
+      raw = await callProvider(
+        "/api/v2/get-active-lots",
+        { ...params, model: filters.model },
+        remainingTimeout(),
+      );
       if (listFrom(raw).length === 0 && page === 1) loose = true;
     }
     const looseModel = Boolean(filters.model) && loose;
-    if (loose) raw = await callProvider("/api/v2/get-active-lots", params);
-    const sold = page === 1 ? await callProvider("/api/v2/get-cars", comparableParams).catch(() => null) : null;
+    if (loose) {
+      requests++;
+      raw = await callProvider(
+        "/api/v2/get-active-lots",
+        params,
+        remainingTimeout(),
+      );
+    }
+    const sold =
+      page === 1 && Date.now() < deadline
+        ? await callProvider(
+          "/api/v2/get-cars",
+          comparableParams,
+          remainingTimeout(),
+        ).catch(() => null)
+        : null;
 
+    const matching = await findMatchingPage(
+      raw,
+      page,
+      filters,
+      looseModel,
+      (nextPage) =>
+        callProvider(
+          "/api/v2/get-active-lots",
+          {
+            ...params,
+            page: nextPage,
+            ...(!loose ? { model: filters.model } : {}),
+          },
+          remainingTimeout(),
+        ),
+      MAX_PAGE_REQUESTS - requests + 1,
+      deadline,
+    );
+
+    raw = matching.raw;
+    const currentPage = matching.page;
+    const pagination = matching.pagination;
+    const lots = matching.lots;
     const received = listFrom(raw).length;
-    const pagination = paginationOf(raw);
-    const lots = sortLots(filterLots(activeFrom(raw), providerOnly(filters), looseModel), filters.sort);
-    if (received > 0 && lots.length === 0) console.error("Provider: lots received but filtered out or unmapped; keys:", sampleKeys(raw));
+
+    if (received > 0 && lots.length === 0) {
+      console.error(
+        "Provider: lots received but filtered out or unmapped; keys:",
+        sampleKeys(raw),
+      );
+    }
+
     const comparables = priceStats(salePricesFrom(sold, comparableAuctions));
     return Response.json({
       ...base,
       lots: lots.slice(0, MAX_RESULTS).map((lot) => ({ ...lot, vin: "" })),
       total: lots.length,
       comparables,
-      page,
-      totalPages: pagination.totalPages,
+      page: currentPage,
+      totalPages: Math.min(pagination.totalPages, 200),
       providerTotal: pagination.total,
       loose,
       message:
         lots.length === 0
           ? received > 0
-            ? pagination.totalPages > page
+            ? Math.min(pagination.totalPages, 200) > currentPage
               ? "На цій сторінці жоден лот не пройшов ваші фільтри. Перейдіть на наступну сторінку або послабте фільтри."
               : "Лоти знайдено, але жоден не підійшов за моделлю чи роками. Змініть модель або роки."
             : "Активних лотів за цими фільтрами не знайдено. Спробуйте розширити роки чи прибрати фільтри."

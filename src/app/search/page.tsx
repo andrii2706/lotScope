@@ -105,17 +105,23 @@ export default function SearchPage() {
     setFilters(next);
     void search(undefined, next);
   };
-  const reset = () =>
-    setFilters((prev) => ({
+  const reset = () => {
+    if (busy) return;
+
+    const next = {
       ...DEFAULT_SEARCH_FILTERS,
-      make: prev.make,
-      model: prev.model,
-      yearFrom: prev.yearFrom,
-      yearTo: prev.yearTo,
-      auction: prev.auction,
-      maxBidUsd: prev.maxBidUsd,
-      sort: prev.sort,
-    }));
+      make: filters.make,
+      model: filters.model,
+      yearFrom: filters.yearFrom,
+      yearTo: filters.yearTo,
+      auction: filters.auction,
+      maxBidUsd: filters.maxBidUsd,
+      sort: filters.sort,
+    };
+
+    setFilters(next);
+    void search(undefined, next);
+  };
 
   const page = result?.page ?? 1;
   const pages = result?.totalPages ?? 1;
@@ -192,7 +198,7 @@ export default function SearchPage() {
         </div>
       )}
 
-      {result?.configured && loaded.length > 0 && (
+      {result?.configured && (loaded.length > 0 || page < pages) && (
         <>
           <div className="mt-4">
             <QuickChips facets={facets} filters={filters} set={set} />
@@ -243,7 +249,6 @@ export default function SearchPage() {
                 </h2>
                 <span className="text-[13px] text-muted">
                   {t("з {v0} завантажених", { v0: loaded.length.toLocaleString(localeOf()) })}
-                  {result.providerTotal ? t(" · усього {v0}", { v0: result.providerTotal.toLocaleString(localeOf()) }) : ""}
                 </span>
                 <span className="hidden flex-1 sm:block" />
                 <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -306,7 +311,16 @@ export default function SearchPage() {
                       type="button"
                       className="btn btn-outline w-full sm:w-auto"
                       disabled={busy}
-                      onClick={() => load(page + 1)}
+                      onClick={() => {
+                        const currentFilters = { ...filters, sort: "date" };
+                        const previousFilters = { ...last.current.filters, sort: "date" };
+
+                        if (JSON.stringify(currentFilters) !== JSON.stringify(previousFilters)) {
+                          void search(undefined, filters);
+                        } else {
+                          void load(page + 1);
+                        }
+                      }}
                     >
                       {busy && <LoaderCircle className="size-4 animate-spin" />}
                       {t("Показати ще")}

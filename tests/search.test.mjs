@@ -103,3 +103,145 @@ test("марка й модель без різниці великими чи м�
   assert.equal(f.model, "3 Series");
   assert.equal(modelMatches("GIULIA TI", "giulia"), true);
 });
+
+test("передає числові фільтри провайдеру", async () => {
+  const { providerParams, normalizeFilters } =
+    await import("../src/lib/shared/search.ts");
+
+  const filters = normalizeFilters({
+    make: "BMW",
+    yearFrom: 2018,
+    yearTo: 2022,
+    minMiles: 10000,
+    maxMiles: 80000,
+    maxBidUsd: 12000,
+    acvFrom: 5000,
+    acvTo: 25000,
+  });
+
+  const params = providerParams(filters, 2, 50);
+
+  assert.equal(params.make, "BMW");
+  assert.equal(params.page, 2);
+  assert.equal(params.per_page, 50);
+  assert.equal(params.year_from, 2018);
+  assert.equal(params.year_to, 2022);
+  assert.equal(params.odometer_from, 10000);
+  assert.equal(params.odometer_to, 80000);
+  assert.equal(params.current_bid_from, 0);
+  assert.equal(params.current_bid_to, 12000);
+  assert.equal(params.estimate_retail_from, 5000);
+  assert.equal(params.estimate_retail_to, 25000);
+});
+
+test("не передає провайдеру незадані числові фільтри", async () => {
+  const { providerParams, normalizeFilters } =
+    await import("../src/lib/shared/search.ts");
+
+  const filters = normalizeFilters({
+    make: "BMW",
+  });
+
+  const params = providerParams(filters, 1, 50);
+
+  assert.deepEqual(params, {
+    make: "BMW",
+    page: 1,
+    per_page: 50,
+  });
+});
+
+test("автоматично пропускає сторінки без відповідних лотів", async () => {
+  const { findMatchingPage, normalizeFilters } =
+    await import("../src/lib/shared/search.ts");
+
+  const filters = normalizeFilters({
+    make: "BMW",
+    maxMiles: 50000,
+  });
+
+  const requested = [];
+
+  const result = await findMatchingPage(
+    {
+      data: [raw.data[1]],
+      pagination: { current_page: 1, total_pages: 3 },
+    },
+    1,
+    filters,
+    false,
+    async (page) => {
+      requested.push(page);
+
+      return {
+        data: page === 3 ? [raw.data[0]] : [raw.data[1]],
+        pagination: { current_page: page, total_pages: 3 },
+      };
+    },
+  );
+
+  assert.deepEqual(requested, [2, 3]);
+  assert.equal(result.page, 3);
+  assert.equal(result.lots.length, 1);
+  assert.equal(result.lots[0].lotNumber, "111");
+});
+
+test("зупиняє автоматичний пошук після 5 запитів", async () => {
+  const { findMatchingPage, normalizeFilters } =
+    await import("../src/lib/shared/search.ts");
+
+  const filters = normalizeFilters({
+    make: "BMW",
+    maxMiles: 10000,
+  });
+
+  const requested = [];
+
+  const result = await findMatchingPage(
+    {
+      data: [raw.data[0]],
+      pagination: { current_page: 1, total_pages: 20 },
+    },
+    1,
+    filters,
+    false,
+    async (page) => {
+      requested.push(page);
+
+      return {
+        data: [raw.data[0]],
+        pagination: { current_page: page, total_pages: 20 },
+      };
+    },
+    5,
+  );
+
+  assert.deepEqual(requested, [2, 3, 4, 5]);
+  assert.equal(result.page, 5);
+  assert.equal(result.lots.length, 0);
+});
+test("не завантажує сторінки після останньої", async () => {
+  const { findMatchingPage, normalizeFilters } =
+    await import("../src/lib/shared/search.ts");
+
+  const filters = normalizeFilters({
+    make: "BMW",
+    maxMiles: 10000,
+  });
+
+  const result = await findMatchingPage(
+    {
+      data: [raw.data[0]],
+      pagination: { current_page: 3, total_pages: 3 },
+    },
+    3,
+    filters,
+    false,
+    async () => {
+      assert.fail("Запит після останньої сторінки");
+    },
+  );
+
+  assert.equal(result.page, 3);
+  assert.equal(result.lots.length, 0);
+});
