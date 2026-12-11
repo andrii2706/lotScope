@@ -143,6 +143,15 @@ export default function NewAnalysisPage() {
 
   const marketWarning =
     marketPrice > 0 && marketPrice < lot.bidUsd;
+
+  const renderMarketWarning = () =>
+    marketWarning ? (
+      <p role="status" className="mt-1 text-xs font-semibold text-warn">
+        {pl
+          ? t("Схоже на помилку — ціна у злотих.")
+          : t("Схоже на помилку — ціна в доларах.")}
+      </p>
+    ) : null;
   const photosDone = photos.length > 0;
   const carDone = Boolean(lot.make.trim() && lot.model.trim() && lot.year);
   const pricesDone = lot.bidUsd > 0 && (pl ? (lot.marketPricePln ?? 0) > 0 : lot.marketPriceUsd > 0);
@@ -439,11 +448,7 @@ export default function NewAnalysisPage() {
               {pl ? (
                 <Field label="Cena takiego auta w Polsce" hint="Mediana podobnych ogłoszeń, np. na Otomoto. Wpisz ręcznie.">
                   <NumberInput large value={lot.marketPricePln ?? 0} onChange={(v) => setLot((prev) => ({ ...prev, marketPricePln: v, marketSource: "" }))} suffix="zł" />
-                  {marketWarning && (
-                    <p role="status" className="mt-1 text-xs font-semibold text-warn">
-                      {t("Схоже на помилку — ціна у злотих.")}
-                    </p>
-                  )}
+                  {renderMarketWarning()}
                 </Field>
               ) : (
                 <Field label={t("Ціна такого авто в Україні")} hint={lot.marketSource ? t("з AUTO.RIA") : undefined}>
@@ -453,11 +458,7 @@ export default function NewAnalysisPage() {
                     onChange={(v) => setLot((prev) => ({ ...prev, marketPriceUsd: v, marketSource: "" }))}
                     suffix="$"
                   />
-                  {marketWarning && (
-                    <p role="status" className="mt-1 text-xs font-semibold text-warn">
-                      {t("Схоже на помилку — ціна в доларах.")}
-                    </p>
-                  )}
+                    {renderMarketWarning()}
                 </Field>
               )}
               {pl && regionOf(lot.auction) !== "eu" && (
