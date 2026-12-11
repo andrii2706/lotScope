@@ -1,18 +1,16 @@
 import { ProviderError, auctionConfigured, callProvider } from "@/lib/server/provider";
 import { priceStats, salePricesFrom } from "@/lib/shared/auction";
-import { auctionSearchLinks, findMatchingPage, listFrom, normalizeFilters, providerParams, sampleKeys } from "@/lib/shared/search";
+import { auctionSearchLinks, findMatchingPage, listFrom, normalizeFilters, parseProviderSearchPage, providerParams } from "@/lib/shared/search";
 import { SEARCHABLE, regionOf } from "@/lib/shared/auctions";
 import { requireUser } from "@/lib/server/auth";
 import { fail } from "@/lib/server/http";
 import { route } from "@/lib/server/route";
 import type { SearchFilters, SearchResponse } from "@/types/auction";
 import { langOf, withLang } from "@/lib/shared/i18n";
+import { PER_PAGE, MAX_RESULTS, MAX_PAGE_REQUESTS, SEARCH_TIMEOUT_MS } from "@/config/search";
 
 export const maxDuration = 60;
 
-const PER_PAGE = 50;
-const MAX_RESULTS = 60;
-const MAX_PAGE_REQUESTS = 5;
 
 const int = (v: unknown, min: number, max: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : 0;
@@ -53,7 +51,7 @@ async function handlePOST(request: Request) {
     let loose = body.loose === true || !filters.model;
     let raw: unknown;
     let requests = 0;
-    const deadline = Date.now() + 35_000;
+    const deadline = Date.now() + SEARCH_TIMEOUT_MS;
     const remainingTimeout = () =>
       Math.max(1, Math.min(20_000, deadline - Date.now()));
     if (!loose) {
@@ -84,34 +82,35 @@ async function handlePOST(request: Request) {
         : null;
 
     const matching = await findMatchingPage(
-      raw,
+      parseProviderSearchPage(raw),
       page,
       filters,
       looseModel,
-      (nextPage) =>
-        callProvider(
-          "/api/v2/get-active-lots",
-          {
-            ...params,
-            page: nextPage,
-            ...(!loose ? { model: filters.model } : {}),
-          },
-          remainingTimeout(),
+      async (nextPage) =>
+        parseProviderSearchPage(
+          await callProvider(
+            "/api/v2/get-active-lots",
+            {
+              ...params,
+              page: nextPage,
+              ...(!loose ? { model: filters.model } : {}),
+            },
+            remainingTimeout(),
+          ),
         ),
       MAX_PAGE_REQUESTS - requests + 1,
       deadline,
     );
 
-    raw = matching.raw;
     const currentPage = matching.page;
     const pagination = matching.pagination;
     const lots = matching.lots;
-    const received = listFrom(raw).length;
+    const received = matching.received;
 
     if (received > 0 && lots.length === 0) {
       console.error(
         "Provider: lots received but filtered out or unmapped; keys:",
-        sampleKeys(raw),
+        matching.sampleKeys,
       );
     }
 

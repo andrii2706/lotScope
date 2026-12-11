@@ -152,7 +152,7 @@ test("не передає провайдеру незадані числові �
 });
 
 test("автоматично пропускає сторінки без відповідних лотів", async () => {
-  const { findMatchingPage, normalizeFilters } =
+  const { findMatchingPage, normalizeFilters, parseProviderSearchPage } =
     await import("../src/lib/shared/search.ts");
 
   const filters = normalizeFilters({
@@ -163,20 +163,20 @@ test("автоматично пропускає сторінки без відп
   const requested = [];
 
   const result = await findMatchingPage(
-    {
-      data: [raw.data[1]],
-      pagination: { current_page: 1, total_pages: 3 },
-    },
+  parseProviderSearchPage({
+    data: [raw.data[1]],
+    pagination: { current_page: 1, total_pages: 3 },
+  }),
     1,
     filters,
     false,
     async (page) => {
       requested.push(page);
 
-      return {
-        data: page === 3 ? [raw.data[0]] : [raw.data[1]],
-        pagination: { current_page: page, total_pages: 3 },
-      };
+      return parseProviderSearchPage({
+  data: page === 3 ? [raw.data[0]] : [raw.data[1]],
+  pagination: { current_page: page, total_pages: 3 },
+});
     },
   );
 
@@ -187,7 +187,7 @@ test("автоматично пропускає сторінки без відп
 });
 
 test("зупиняє автоматичний пошук після 5 запитів", async () => {
-  const { findMatchingPage, normalizeFilters } =
+  const { findMatchingPage, normalizeFilters, parseProviderSearchPage } =
     await import("../src/lib/shared/search.ts");
 
   const filters = normalizeFilters({
@@ -198,20 +198,20 @@ test("зупиняє автоматичний пошук після 5 запит
   const requested = [];
 
   const result = await findMatchingPage(
-    {
+    parseProviderSearchPage({
       data: [raw.data[0]],
       pagination: { current_page: 1, total_pages: 20 },
-    },
+    }),
     1,
     filters,
     false,
     async (page) => {
       requested.push(page);
 
-      return {
+      return parseProviderSearchPage({
         data: [raw.data[0]],
         pagination: { current_page: page, total_pages: 20 },
-      };
+      });
     },
     5,
   );
@@ -221,7 +221,7 @@ test("зупиняє автоматичний пошук після 5 запит
   assert.equal(result.lots.length, 0);
 });
 test("не завантажує сторінки після останньої", async () => {
-  const { findMatchingPage, normalizeFilters } =
+  const { findMatchingPage, normalizeFilters, parseProviderSearchPage } =
     await import("../src/lib/shared/search.ts");
 
   const filters = normalizeFilters({
@@ -230,10 +230,10 @@ test("не завантажує сторінки після останньої",
   });
 
   const result = await findMatchingPage(
-    {
+    parseProviderSearchPage({
       data: [raw.data[0]],
       pagination: { current_page: 3, total_pages: 3 },
-    },
+    }),
     3,
     filters,
     false,

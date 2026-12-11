@@ -125,7 +125,16 @@ export default function SearchPage() {
 
   const page = result?.page ?? 1;
   const pages = result?.totalPages ?? 1;
+  const handleLoadMore = () => {
+    const currentFilters = { ...filters, sort: "date" };
+    const previousFilters = { ...last.current.filters, sort: "date" };
 
+    if (JSON.stringify(currentFilters) !== JSON.stringify(previousFilters)) {
+      void search(undefined, filters);
+    } else {
+      void load(page + 1);
+    }
+  };
   return (
     <div>
       <PageHeader
@@ -311,16 +320,7 @@ export default function SearchPage() {
                       type="button"
                       className="btn btn-outline w-full sm:w-auto"
                       disabled={busy}
-                      onClick={() => {
-                        const currentFilters = { ...filters, sort: "date" };
-                        const previousFilters = { ...last.current.filters, sort: "date" };
-
-                        if (JSON.stringify(currentFilters) !== JSON.stringify(previousFilters)) {
-                          void search(undefined, filters);
-                        } else {
-                          void load(page + 1);
-                        }
-                      }}
+                      onClick={handleLoadMore}
                     >
                       {busy && <LoaderCircle className="size-4 animate-spin" />}
                       {t("Показати ще")}

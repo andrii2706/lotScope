@@ -4,6 +4,7 @@ import type { ActiveLot, AirbagsOption, AuctionName, DriveType, FacetKey, GearTy
 import type { FuelType } from "@/types/report";
 import { t } from "./i18n.ts";
 import { canonicalMake, canonicalModel } from "./cars.ts";
+import type { ProviderSearchPage } from "@/types/auction";
 
 export const HEAVY_DAMAGES = ["Burn", "Rollover", "Biohazard", "Vandalism", "Mechanical", "Undercarriage", "Frame Damage", "Stripped"];
 
@@ -267,21 +268,28 @@ export function paginationOf(raw: unknown): { page: number; totalPages: number; 
     total: Math.round(num(p.total)),
   };
 }
+export function parseProviderSearchPage(raw: unknown): ProviderSearchPage {
+  return {
+    lots: activeFrom(raw),
+    pagination: paginationOf(raw),
+    received: listFrom(raw).length,
+    sampleKeys: sampleKeys(raw),
+  };
+}
 export async function findMatchingPage(
-  initialRaw: unknown,
+  initialPage: ProviderSearchPage,
   startPage: number,
   filters: SearchFilters,
   looseModel: boolean,
-  fetchNext: (page: number) => Promise<unknown>,
+  fetchNext: (page: number) => Promise<ProviderSearchPage>,
   maxRequests = 5,
   deadline = Infinity,
 ) {
-  let raw = initialRaw;
+  let current = initialPage;
   let page = startPage;
   let requests = 1;
-  let pagination = paginationOf(raw);
   let lots = sortLots(
-    filterLots(activeFrom(raw), filters, looseModel),
+    filterLots(current.lots, filters, looseModel),
     filters.sort,
   );
 
@@ -289,19 +297,24 @@ export async function findMatchingPage(
     requests < maxRequests &&
     Date.now() < deadline &&
     lots.length === 0 &&
-    page < Math.min(pagination.totalPages, 200)
+    page < Math.min(current.pagination.totalPages, 200)
   ) {
-    raw = await fetchNext(page + 1);
+    current = await fetchNext(page + 1);
     page++;
     requests++;
-    pagination = paginationOf(raw);
     lots = sortLots(
-      filterLots(activeFrom(raw), filters, looseModel),
+      filterLots(current.lots, filters, looseModel),
       filters.sort,
     );
   }
 
-  return { raw, page, pagination, lots };
+  return {
+    page,
+    pagination: current.pagination,
+    lots,
+    received: current.received,
+    sampleKeys: current.sampleKeys,
+  };
 }
 
 export type FilterGroup = FacetKey | "provider" | "miles" | "bid" | "acv" | "fresh";

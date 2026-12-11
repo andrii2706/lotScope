@@ -184,6 +184,17 @@ export interface LotFacets {
   fresh: number;
 }
 
+export interface ProviderSearchPage {
+  lots: ActiveLot[];
+  pagination: {
+    page: number;
+    totalPages: number;
+    total: number;
+  };
+  received: number;
+  sampleKeys: string;
+}
+
 export interface SearchResponse {
   configured: boolean;
   lots: ActiveLot[];
