@@ -4,9 +4,9 @@ import { AUCTIONS, SEARCHABLE } from "@/lib/shared/auctions";
 import { Combobox } from "@/components/ui/Combobox";
 import { canonicalMake, canonicalModel } from "@/lib/shared/cars";
 import { useMakes, useModels } from "@/lib/client/cars";
-import { LoaderCircle, Search, SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { Button, Field, Notice, NumberInput, OutLink, PageHeader, Select } from "@/components/ui";
+import { Button, Field, PageLoader, Notice, NumberInput, OutLink, PageHeader, Select } from "@/components/ui";
 import { usd } from "@/lib/shared/calc";
 import { activeGroups, filterLots, sortLots } from "@/lib/shared/search";
 import { lotFacets } from "@/lib/shared/facets";
@@ -46,6 +46,7 @@ export default function SearchPage() {
   const [filters, setFilters] = useState<SearchFilters>(filtersFromUrl);
   const [clientId] = useState(() => (typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("client") ?? "").slice(0, 40)));
   const [busy, setBusy] = useState(false);
+  const [busyPage, setBusyPage] = useState(0);
   const [error, setError] = useState("");
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [loaded, setLoaded] = useState<ActiveLot[]>([]);
@@ -72,6 +73,7 @@ export default function SearchPage() {
   async function load(page: number) {
     if (busy) return;
     setBusy(true);
+    setBusyPage(page);
     setError("");
     try {
       const res = await fetch("/api/search", {
@@ -99,6 +101,7 @@ export default function SearchPage() {
   const facets = useMemo(() => lotFacets(loaded, filters, searchedAt), [loaded, filters, searchedAt]);
   const lots = useMemo(() => sortLots(filterLots(loaded, filters, false, searchedAt), filters.sort), [loaded, filters, searchedAt]);
   const active = activeGroups(filters).length;
+  const searching = busy && busyPage === 1;
 
   const changeMake = (make: string) => {
     const next = { ...filters, make, model: "", models: [], series: [] };
@@ -157,7 +160,7 @@ export default function SearchPage() {
             <NumberInput value={filters.maxBidUsd} onChange={(v) => set("maxBidUsd", v)} suffix="$" placeholder="12000" />
           </Field>
           <Button type="submit" className="col-span-2 w-full sm:col-span-3 lg:col-span-1 lg:w-auto" disabled={busy || !filters.make.trim()}>
-            {busy ? <LoaderCircle className="size-4.5 animate-spin" /> : <Search className="size-4.5" />}
+            {busy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <Search className="size-4.5" />}
             {busy ? t("Шукаю…") : t("Шукати лоти")}
           </Button>
         </div>
@@ -171,157 +174,163 @@ export default function SearchPage() {
         </div>
       )}
 
-      {result && !result.configured && (
-        <div className="mt-5 space-y-3">
-          <Notice tone="warn" title={t("Список лотів зараз недоступний")}>
-            {t("Відкрийте пошук на сайтах аукціонів за посиланнями нижче.")}
-          </Notice>
-          <div className="flex flex-wrap gap-2">
-            {result.links.map((l) => (
-              <OutLink key={l.href} link={l} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line2 bg-surface px-4 text-sm font-medium hover:bg-panel2" />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {result?.configured && result.message && loaded.length === 0 && (
-        <div className="mt-5">
-          <Notice tone="warn" title={t("Нічого не знайдено")}>
-            {t(result.message)}
-          </Notice>
-        </div>
-      )}
-
-      {result?.configured && loaded.length > 0 && (
+      {searching ? (
+        <PageLoader label={t("Шукаю лоти…")} />
+      ) : (
         <>
-          <div className="mt-4">
-            <QuickChips facets={facets} filters={filters} set={set} />
+        {result && !result.configured && (
+          <div className="mt-5 space-y-3">
+            <Notice tone="warn" title={t("Список лотів зараз недоступний")}>
+              {t("Відкрийте пошук на сайтах аукціонів за посиланнями нижче.")}
+            </Notice>
+            <div className="flex flex-wrap gap-2">
+              {result.links.map((l) => (
+                <OutLink key={l.href} link={l} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line2 bg-surface px-4 text-sm font-medium hover:bg-panel2" />
+              ))}
+            </div>
           </div>
+        )}
 
-          <button
-            type="button"
-            onClick={() => setPanel((v) => !v)}
-            aria-expanded={panel}
-            aria-controls="search-filters"
-            className="btn mt-4 w-full justify-between border-base-300 bg-base-100 xl:hidden"
-          >
-            <span className="inline-flex items-center gap-2">
-              <SlidersHorizontal className="size-4" aria-hidden /> {t("Фільтри")}
-              {active > 0 && <span className="badge badge-primary badge-sm">{active}</span>}
-            </span>
-            <span className="text-xs font-medium text-muted">{panel ? t("Сховати") : t("Показати")}</span>
-          </button>
+        {result?.configured && result.message && loaded.length === 0 && (
+          <div className="mt-5">
+            <Notice tone="warn" title={t("Нічого не знайдено")}>
+              {t(result.message)}
+            </Notice>
+          </div>
+        )}
 
-          <div className="mt-4 flex flex-col gap-5 xl:flex-row xl:items-start">
-            <div id="search-filters" className={`${panel ? "block" : "hidden"} w-full xl:block xl:w-[290px] xl:flex-none`}>
-              <FilterPanel
-                lots={loaded}
-                facets={facets}
-                filters={filters}
-                set={set}
-                unit={unit}
-                onUnit={(u) => setLocalPref(SEARCH_UNIT_KEY, u)}
-                onMake={changeMake}
-                onReset={reset}
-              />
-              <Button
-                type="button"
-                className="mt-3 w-full xl:hidden"
-                onClick={() => {
-                  setPanel(false);
-                  requestAnimationFrame(() => document.getElementById("search-results")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-                }}
-              >
-                {t("Показати результати: {v0}", { v0: lots.length })}
-              </Button>
+        {result?.configured && loaded.length > 0 && (
+          <>
+            <div className="mt-4">
+              <QuickChips facets={facets} filters={filters} set={set} />
             </div>
 
-            <section id="search-results" className="card min-w-0 flex-1 scroll-mt-20 overflow-hidden" aria-label={t("Результати")}>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-2.5 pt-3.5">
-                <h2 className="font-display text-lg font-bold" aria-live="polite">
-                  {lots.length.toLocaleString(localeOf())} {lotsWord(lots.length)}
-                </h2>
-                <span className="text-[13px] text-muted">
-                  {t("з {v0} завантажених", { v0: loaded.length.toLocaleString(localeOf()) })}
-                  {result.providerTotal ? t(" · усього {v0}", { v0: result.providerTotal.toLocaleString(localeOf()) }) : ""}
-                </span>
-                <span className="hidden flex-1 sm:block" />
-                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                  <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
-                    <Select<LotSort>
-                      value={filters.sort}
-                      onChange={(v) => set("sort", v)}
-                      size="sm"
-                      label={t("Сортувати")}
-                      options={(Object.keys(SORT_LABEL) as LotSort[]).map((v) => ({ value: v, label: SORT_LABEL[v] }))}
-                    />
-                  </div>
-                  <div role="radiogroup" aria-label={t("Вигляд списку")} className="join">
-                    {(["rows", "cards"] as const).map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        role="radio"
-                        aria-checked={view === v}
-                        onClick={() => setLocalPref(SEARCH_VIEW_KEY, v)}
-                        className={`btn join-item btn-sm ${view === v ? "border-base-content bg-base-content text-base-100 hover:bg-base-content/85" : "border-base-300 bg-base-100 font-medium"}`}
-                      >
-                        {v === "rows" ? t("Рядки") : t("Картки")}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
+            <button
+              type="button"
+              onClick={() => setPanel((v) => !v)}
+              aria-expanded={panel}
+              aria-controls="search-filters"
+              className="btn mt-4 w-full justify-between border-base-300 bg-base-100 xl:hidden"
+            >
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="size-4" aria-hidden /> {t("Фільтри")}
+                {active > 0 && <span className="badge badge-primary badge-sm">{active}</span>}
+              </span>
+              <span className="text-xs font-medium text-muted">{panel ? t("Сховати") : t("Показати")}</span>
+            </button>
 
-              <div className="px-4 pb-3">
-                <ActiveChips filters={filters} unit={unit} onChange={setFilters} />
-              </div>
-
-              {result.comparables && (
-                <p className="border-t border-line bg-panel2/50 px-4 py-2 text-xs text-muted">
-                  {t("Медіана продажів схожих")}: <b className="text-ink">{usd(result.comparables.medianUsd)}</b> · {t("середина")} {usd(result.comparables.p25Usd)}–{usd(result.comparables.p75Usd)} {t("· продажів:")} {result.comparables.count}
-                </p>
-              )}
-
-              {lots.length === 0 ? (
-                <div className="border-t border-line px-4 py-8 text-center">
-                  <p className="text-sm text-muted">{t("Жоден завантажений лот не пройшов ці фільтри.")}</p>
-                  <button type="button" onClick={reset} className="btn btn-sm mt-3 border-base-300 bg-base-100">
-                    {t("Скинути фільтри")}
-                  </button>
-                </div>
-              ) : view === "cards" ? (
-                <LotCards lots={lots} unit={unit} clientId={clientId} />
-              ) : (
-                <LotRows lots={lots} unit={unit} clientId={clientId} />
-              )}
-
-              {pages > 1 && (
-                <nav
-                  aria-label={t("Сторінки")}
-                  className="flex flex-col items-center gap-3 border-t border-line px-4 py-4 sm:flex-row sm:justify-center"
+            <div className="mt-4 flex flex-col gap-5 xl:flex-row xl:items-start">
+              <div id="search-filters" className={`${panel ? "block" : "hidden"} w-full xl:block xl:w-[290px] xl:flex-none`}>
+                <FilterPanel
+                  lots={loaded}
+                  facets={facets}
+                  filters={filters}
+                  set={set}
+                  unit={unit}
+                  onUnit={(u) => setLocalPref(SEARCH_UNIT_KEY, u)}
+                  onMake={changeMake}
+                  onReset={reset}
+                />
+                <Button
+                  type="button"
+                  className="mt-3 w-full xl:hidden"
+                  onClick={() => {
+                    setPanel(false);
+                    requestAnimationFrame(() => document.getElementById("search-results")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                  }}
                 >
-                  {page < pages && (
-                    <button
-                      type="button"
-                      className="btn btn-outline w-full sm:w-auto"
-                      disabled={busy}
-                      onClick={() => load(page + 1)}
-                    >
-                      {busy && <LoaderCircle className="size-4 animate-spin" />}
-                      {t("Показати ще")}
-                    </button>
-                  )}
-                  <span className="text-[13px] text-muted tabular-nums">
-                    {t("Сторінка {v0} з {v1}", { v0: page, v1: pages })}
+                  {t("Показати результати: {v0}", { v0: lots.length })}
+                </Button>
+              </div>
+
+              <section id="search-results" className="card min-w-0 flex-1 scroll-mt-20 overflow-hidden" aria-label={t("Результати")}>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-2.5 pt-3.5">
+                  <h2 className="font-display text-lg font-bold" aria-live="polite">
+                    {lots.length.toLocaleString(localeOf())} {lotsWord(lots.length)}
+                  </h2>
+                  <span className="text-[13px] text-muted">
+                    {t("з {v0} завантажених", { v0: loaded.length.toLocaleString(localeOf()) })}
+                    {result.providerTotal ? t(" · усього {v0}", { v0: result.providerTotal.toLocaleString(localeOf()) }) : ""}
                   </span>
-                </nav>
-              )}
-            </section>
-          </div>
+                  <span className="hidden flex-1 sm:block" />
+                  <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
+                      <Select<LotSort>
+                        value={filters.sort}
+                        onChange={(v) => set("sort", v)}
+                        size="sm"
+                        label={t("Сортувати")}
+                        options={(Object.keys(SORT_LABEL) as LotSort[]).map((v) => ({ value: v, label: SORT_LABEL[v] }))}
+                      />
+                    </div>
+                    <div role="radiogroup" aria-label={t("Вигляд списку")} className="join">
+                      {(["rows", "cards"] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          role="radio"
+                          aria-checked={view === v}
+                          onClick={() => setLocalPref(SEARCH_VIEW_KEY, v)}
+                          className={`btn join-item btn-sm ${view === v ? "border-base-content bg-base-content text-base-100 hover:bg-base-content/85" : "border-base-300 bg-base-100 font-medium"}`}
+                        >
+                          {v === "rows" ? t("Рядки") : t("Картки")}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="px-4 pb-3">
+                  <ActiveChips filters={filters} unit={unit} onChange={setFilters} />
+                </div>
+
+                {result.comparables && (
+                  <p className="border-t border-line bg-panel2/50 px-4 py-2 text-xs text-muted">
+                    {t("Медіана продажів схожих")}: <b className="text-ink">{usd(result.comparables.medianUsd)}</b> · {t("середина")} {usd(result.comparables.p25Usd)}–{usd(result.comparables.p75Usd)} {t("· продажів:")} {result.comparables.count}
+                  </p>
+                )}
+
+                {lots.length === 0 ? (
+                  <div className="border-t border-line px-4 py-8 text-center">
+                    <p className="text-sm text-muted">{t("Жоден завантажений лот не пройшов ці фільтри.")}</p>
+                    <button type="button" onClick={reset} className="btn btn-sm mt-3 border-base-300 bg-base-100">
+                      {t("Скинути фільтри")}
+                    </button>
+                  </div>
+                ) : view === "cards" ? (
+                  <LotCards lots={lots} unit={unit} clientId={clientId} />
+                ) : (
+                  <LotRows lots={lots} unit={unit} clientId={clientId} />
+                )}
+
+                {pages > 1 && (
+                  <nav
+                    aria-label={t("Сторінки")}
+                    className="flex flex-col items-center gap-3 border-t border-line px-4 py-4 sm:flex-row sm:justify-center"
+                  >
+                    {page < pages && (
+                      <button
+                        type="button"
+                        className="btn btn-outline w-full sm:w-auto"
+                        disabled={busy}
+                        onClick={() => load(page + 1)}
+                      >
+                        {busy && <span aria-hidden className="loading loading-ring loading-sm" />}
+                        {busy ? t("Завантажую…") : t("Показати ще")}
+                      </button>
+                    )}
+                    <span className="text-[13px] text-muted tabular-nums">
+                      {t("Сторінка {v0} з {v1}", { v0: page, v1: pages })}
+                    </span>
+                  </nav>
+                )}
+              </section>
+            </div>
+          </>
+        )}
         </>
       )}
-      {!result && !error && (
+      {!result && !error && !searching && (
         <p className="mt-6 text-sm text-muted">
           {t("Почніть з марки. Решта фільтрів за бажанням: що менше обмежень, то більше лотів.")}
         </p>

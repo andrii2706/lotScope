@@ -3,7 +3,7 @@
 import { ArrowRight, Download, GraduationCap, Plus, Trash2, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Field, PageHeader, Select, Loader } from "@/components/ui";
+import { Button, Field, PageHeader, Select, PageLoader } from "@/components/ui";
 import { lotTitle } from "@/lib/shared/labels";
 import { LESSON_TAGS, MAX_PROMPT_LESSONS } from "@/lib/shared/lessons";
 import { removeLesson, saveLesson, setLessonActive, useLessons } from "@/lib/client/lessons";
@@ -23,7 +23,7 @@ export default function ExpertPage() {
   const [newTag, setNewTag] = useState(LESSON_TAGS[0]);
   const [error, setError] = useState("");
 
-  if (!hydrated) return <Loader />;
+  if (!hydrated) return <PageLoader />;
 
   const s = expertStats(reports);
   const active = lessons.filter((l) => l.active).length;

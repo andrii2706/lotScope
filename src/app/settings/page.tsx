@@ -1,6 +1,6 @@
 "use client";
 
-import { confirmDialog, Button, Card, Field, NumberInput, PageHeader, Segmented, Loader } from "@/components/ui";
+import { confirmDialog, Button, Card, Field, NumberInput, PageHeader, Segmented, PageLoader } from "@/components/ui";
 import { CircleCheck, Globe, Landmark, MessageSquareText, Palette, RotateCcw, Target, Truck, Upload, Wrench } from "lucide-react";
 import { TemplatesEditor } from "@/components/settings/TemplatesEditor";
 import { useRef, useState, type CSSProperties } from "react";
@@ -38,7 +38,7 @@ export default function SettingsPage() {
     </Field>
   );
 
-  if (!hydrated) return <Loader />;
+  if (!hydrated) return <PageLoader />;
 
   return (
     <div>

@@ -1,8 +1,8 @@
 "use client";
 
 import { useCostSettings } from "@/lib/client/rates";
-import { confirmDialog, PageHeader, Loader } from "@/components/ui";
-import { CarFront, Columns3, LoaderCircle, Plus, Search, Trash2 } from "lucide-react";
+import { confirmDialog, PageHeader, PageLoader } from "@/components/ui";
+import { CarFront, Columns3, Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Onboarding } from "@/components/layout/Onboarding";
 import { useMemo, useState } from "react";
@@ -115,7 +115,7 @@ export default function HistoryPage() {
       {hydrated && <Onboarding />}
 
       {!hydrated ? (
-        <Loader />
+        <PageLoader />
       ) : reports.length === 0 ? (
         <div className="card mx-auto max-w-lg px-6 py-14 text-center">
           <span className="mx-auto mb-5 grid size-12 place-items-center rounded-xl bg-panel2 text-muted">
@@ -253,7 +253,7 @@ export default function HistoryPage() {
                             <td className="px-3 py-3">
                               {report.status ? (
                                 <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${report.status === "failed" ? "bg-bad-bg text-bad" : "bg-panel2 text-muted"}`}>
-                                  {report.status === "pending" && <LoaderCircle className="size-3 animate-spin" />}
+                                  {report.status === "pending" && <span aria-hidden className="loading loading-ring loading-xs" />}
                                   {report.status === "failed" ? t("Аналіз не вдався") : t("Аналіз триває")}
                                 </span>
                               ) : (

@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, ImageIcon, LoaderCircle, Upload, X } from "lucide-react";
+import { FileText, ImageIcon, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { preparePhoto } from "@/lib/client/images";
 import { userMessage } from "@/lib/shared/errors";
@@ -73,7 +73,7 @@ export function HistoryUploader({
         onClick={() => inputRef.current?.click()}
         className="flex w-full items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-line2 bg-paper px-4 py-5 text-sm font-bold text-muted transition hover:border-accent-text/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {busy ? <LoaderCircle className="size-5 animate-spin" /> : <Upload className="size-5" />}
+        {busy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <Upload className="size-5" />}
         {busy ? t("Обробляю…") : t("Додати Carfax чи AutoCheck: PDF або скриншоти")}
       </button>
       <input

@@ -10,7 +10,7 @@ import { BarList } from "@/components/stats/BarList";
 import { GoalsPanel } from "@/components/stats/GoalsPanel";
 import { AccuracyPanel } from "@/components/stats/AccuracyPanel";
 import { stamp, VERDICT, TONE_TEXT, formatDate, lotTitle } from "@/lib/shared/labels";
-import { Button, Notice, PageHeader, Segmented, Select, Loader } from "@/components/ui";
+import { Button, Notice, PageHeader, Segmented, Select, PageLoader } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { calculate, moneyRange } from "@/lib/shared/calc";
 import { ROLE_LABEL } from "@/lib/shared/roles";
@@ -221,6 +221,7 @@ export default function ActivityPage() {
         ))}
       </section>
 
+      {(!data || !hydrated) && <PageLoader />}
       {data && <GoalsPanel data={data} people={scope === "self" ? data.members : focus} onChanged={() => setReload((n) => n + 1)} />}
 
       <section className="mb-5 grid gap-5 lg:grid-cols-2">
@@ -401,7 +402,7 @@ export default function ActivityPage() {
 
       <h2 className="mb-3 text-lg font-semibold">{user ? t("Звіти вибраної людини") : scope === "self" ? t("Мої звіти") : t("Звіти")}</h2>
       {!hydrated ? (
-        <Loader className="mb-6" />
+        null
       ) : visibleReports.length === 0 ? (
         <p className="mb-6 text-sm text-muted">{t("Звітів немає.")}</p>
       ) : (
@@ -431,7 +432,7 @@ export default function ActivityPage() {
       )}
 
       <h2 className="mb-3 text-lg font-semibold">{t("Журнал подій")}</h2>
-      <div className="card overflow-hidden">{data ? <AuditList entries={data.log} /> : <Loader />}</div>
+      <div className="card overflow-hidden">{data && <AuditList entries={data.log} />}</div>
     </div>
   );
 }

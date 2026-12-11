@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, LoaderCircle, PackageSearch } from "lucide-react";
+import { ExternalLink, PackageSearch } from "lucide-react";
 import { useState } from "react";
 import { money, moneyOf, moneyRange } from "@/lib/shared/calc";
 import { pricingSettings } from "@/lib/shared/calcPl";
@@ -84,7 +84,7 @@ export function PartsPrices({
             disabled={busy}
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-line2 bg-surface px-4 text-sm font-bold transition hover:bg-panel2 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {busy ? <LoaderCircle className="size-4 animate-spin" /> : <PackageSearch className="size-4 text-accent-text" />}
+            {busy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <PackageSearch className="size-4 text-accent-text" />}
             {busy ? t("Шукаю на Allegro та OLX…") : search ? t("Оновити ціни") : t("Знайти ціни деталей")}
           </button>
         )}

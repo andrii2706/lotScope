@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, LoaderCircle, MessageCircle, PhoneCall, PhoneMissed, Send, Users } from "lucide-react";
+import { Check, MessageCircle, PhoneCall, PhoneMissed, Send, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "@/components/ui";
 import { addClientEvent } from "@/lib/client/clients";
@@ -56,7 +56,7 @@ export function QuickMarks({ client, onSaved, compact }: { client: ClientSummary
             onClick={() => void mark(m)}
             className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition disabled:opacity-60 ${done === m.id ? "border-good/40 bg-good-bg text-good" : "border-line2 hover:bg-panel2"}`}
           >
-            {busy === m.id ? <LoaderCircle className="size-4 animate-spin" /> : done === m.id ? <Check className="size-4" /> : m.icon}
+            {busy === m.id ? <span aria-hidden className="loading loading-ring loading-sm" /> : done === m.id ? <Check className="size-4" /> : m.icon}
             {m.label}
           </button>
         ))}
