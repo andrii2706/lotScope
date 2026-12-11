@@ -142,8 +142,7 @@ export default function NewAnalysisPage() {
     : lot.marketPriceUsd;
 
   const marketWarning =
-    marketPrice > 0 &&
-    (marketPrice < 500 || marketPrice < lot.bidUsd);
+    marketPrice > 0 && marketPrice < lot.bidUsd;
   const photosDone = photos.length > 0;
   const carDone = Boolean(lot.make.trim() && lot.model.trim() && lot.year);
   const pricesDone = lot.bidUsd > 0 && (pl ? (lot.marketPricePln ?? 0) > 0 : lot.marketPriceUsd > 0);
@@ -157,7 +156,8 @@ export default function NewAnalysisPage() {
     lot.airbags !== "unknown" ? "x" : "",
     lot.runStatus !== "unknown" ? "x" : "",
   ].filter(Boolean).length;
-  const ready = photosDone && carDone && !invalidBid && lot.bidUsd >= 0;
+  const bidValid = !invalidBid && lot.bidUsd >= 0;
+  const ready = photosDone && carDone && bidValid;
 
   const checklist = [
     { label: t("Фото лота"), done: photosDone, required: true, href: "#step-photos", note: photosDone ? t("{v0} фото", { v0: photos.length }) : t("додайте хоча б одне") },
@@ -430,7 +430,7 @@ export default function NewAnalysisPage() {
                   onInvalid={setInvalidBid}
                   suffix="$"
                 />
-                {(invalidBid || lot.bidUsd < 0) && (
+                {!bidValid && (
                   <p role="alert" className="mt-1 text-xs font-semibold text-bad">
                     {t("Ставка не може бути від'ємною.")}
                   </p>
