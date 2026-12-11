@@ -47,6 +47,13 @@ export function LotFinder({
 
   async function run(input: string) {
     if (!input.trim() || busy) return;
+
+    if (parseLotQuery(input).kind === "unknown") {
+      setResult(null);
+      setError(t("Вставте посилання на лот Copart чи IAAI, номер лота або VIN з 17 символів."));
+      return;
+    }
+
     setBusy(true);
     setError("");
     setResult(null);
@@ -57,7 +64,17 @@ export function LotFinder({
         body: JSON.stringify({ query: input }),
       });
       const data = (await res.json().catch(() => null)) as (LotLookupResponse & { error?: string }) | null;
-      if (!res.ok || !data || data.error) throw new Error(responseMessage("/api/lot", res.status, data, t("Не вдалося знайти лот.")));
+      if (!res.ok || !data || data.error) {
+        setError(
+          responseMessage(
+            "/api/lot",
+            res.status,
+            data,
+            t("Не вдалося знайти лот."),
+          ),
+        );
+        return;
+      }
       setResult(data);
       if (data.found) {
         await onFound(data);

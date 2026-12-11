@@ -36,3 +36,35 @@ test("на клієнті технічний текст не показуєть�
     restore();
   }
 });
+
+test("очікувані помилки 4xx логуються як попередження", () => {
+  const warnings = [];
+  const errors = [];
+
+  const originalWarn = console.warn;
+  const originalError = console.error;
+
+  console.warn = (...args) => warnings.push(args);
+  console.error = (...args) => errors.push(args);
+
+  try {
+    for (const status of [400, 404, 409]) {
+      responseMessage("/test", status, null);
+      userMessage(Object.assign(new Error("Помилка."), { status }));
+    }
+
+    assert.equal(warnings.length, 6);
+    assert.equal(errors.length, 0);
+
+    responseMessage("/test", 500, null);
+    userMessage(Object.assign(new Error("Server error"), { status: 500 }));
+    userMessage(new TypeError("Failed to fetch"));
+    responseMessage("/test", 0, null);
+
+    assert.equal(errors.length, 4);
+    assert.equal(warnings.length, 6);
+  } finally {
+    console.warn = originalWarn;
+    console.error = originalError;
+  }
+});
