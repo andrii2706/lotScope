@@ -3,7 +3,7 @@
 import { Download, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AuditFeed } from "@/components/audit/AuditFeed";
-import { Button, Notice, PageHeader, Segmented, Select, Loader } from "@/components/ui";
+import { Button, Notice, PageHeader, Segmented, Select, PageLoader } from "@/components/ui";
 import { auditQuery, getAudit } from "@/lib/client/clients";
 import { AUDIT_GROUPS, AUDIT_GROUP_LABEL } from "@/lib/shared/auditLabels";
 import { userMessage } from "@/lib/shared/errors";
@@ -116,7 +116,7 @@ export default function AuditPageView() {
       )}
 
       <section className="card overflow-hidden">
-        {entries ? <AuditFeed entries={entries} showCompany={meta?.scope === "all"} /> : <Loader />}
+        {entries ? <AuditFeed entries={entries} showCompany={meta?.scope === "all"} /> : <PageLoader />}
       </section>
 
       {meta?.next && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, ExternalLink, Eye, Link2, LoaderCircle, Send, X } from "lucide-react";
+import { Copy, ExternalLink, Eye, Link2, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, confirmDialog, toast } from "@/components/ui";
 import { api } from "@/lib/client/api";
@@ -97,7 +97,7 @@ export function ShareReport({ report }: { report: Report }) {
           </p>
           {busy ? (
             <p className="mt-3 flex items-center gap-2 text-sm text-muted">
-              <LoaderCircle className="size-4 animate-spin" /> {t("Створюю посилання…")}
+              <span aria-hidden className="loading loading-ring loading-sm" /> {t("Створюю посилання…")}
             </p>
           ) : share ? (
             <>

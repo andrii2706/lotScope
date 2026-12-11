@@ -91,7 +91,7 @@ export function HistoryMarket({
                 {HISTORY_SITES.map((s) => (
                   <OutLink
                     key={s.href}
-                    link={{ label: s.label, href: s.href, copy: cleanedVin }}
+                    link={{ ...s, copy: cleanedVin }}
                     className="inline-flex items-center gap-1.5 font-bold text-accent-text hover:underline"
                   />
                 ))}

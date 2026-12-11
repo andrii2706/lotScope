@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, Eye, LoaderCircle, ScanEye } from "lucide-react";
+import { CircleAlert, Eye, ScanEye } from "lucide-react";
 import { readingText } from "@/lib/shared/odometer";
 import type { PhotoReadState } from "@/lib/client/photoRead";
 import type { LotInput, OdometerReading } from "@/types/report";
@@ -86,7 +86,7 @@ export function PhotoReadPanel({
   if (state.status === "reading") {
     return (
       <p role="status" className="mt-4 flex items-center gap-2.5 rounded-xl bg-panel2 px-3.5 py-3 text-sm text-muted">
-        <LoaderCircle className="size-4.5 animate-spin text-accent-text" />
+        <span aria-hidden className="loading loading-ring loading-sm text-accent-text" />
         {t("Читаю фото: шукаю панель приладів і VIN…")}
       </p>
     );

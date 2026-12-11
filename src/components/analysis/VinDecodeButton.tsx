@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, ScanLine } from "lucide-react";
+import { ScanLine } from "lucide-react";
 import { useEffect, useState } from "react";
 import { isEuPlant } from "@/lib/shared/auctions";
 import { userMessage, responseMessage } from "@/lib/shared/errors";
@@ -57,7 +57,7 @@ export function VinDecodeButton({ vin, onDecoded }: { vin: string; onDecoded: (d
         title={ready ? t("Розшифрувати VIN і заповнити дані авто") : t("Введіть повний VIN з 17 символів")}
         className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line2 bg-surface px-3 text-[13px] font-bold transition hover:bg-panel2 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {busy ? <LoaderCircle className="size-4 animate-spin" /> : <ScanLine className="size-4 text-accent-text" />}
+        {busy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <ScanLine className="size-4 text-accent-text" />}
         {t("Розшифрувати VIN")}
       </button>
       {note && (

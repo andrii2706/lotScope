@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { refreshMe } from "@/lib/client/me";
@@ -130,7 +130,7 @@ export function AuthForm({
           </Notice>
         )}
         <Button type="submit" size="lg" className="w-full" disabled={busy}>
-          {busy && <LoaderCircle className="size-5 animate-spin" />}
+          {busy && <span aria-hidden className="loading loading-ring loading-sm" />}
           {submitLabel}
         </Button>
         {social}

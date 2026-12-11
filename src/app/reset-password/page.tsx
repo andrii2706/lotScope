@@ -1,6 +1,5 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AuthForm, AuthLink, goTo } from "@/components/auth/AuthForm";
 import { Notice } from "@/components/ui";
@@ -38,7 +37,7 @@ export default function ResetPasswordPage() {
   if (state.status === "checking") {
     return (
       <p className="mx-auto flex max-w-md items-center gap-2 pt-10 text-sm text-muted">
-        <LoaderCircle className="size-4 animate-spin" /> {t("Перевіряю посилання…")}
+        <span aria-hidden className="loading loading-ring loading-sm" /> {t("Перевіряю посилання…")}
       </p>
     );
   }

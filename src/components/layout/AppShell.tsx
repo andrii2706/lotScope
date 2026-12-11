@@ -13,7 +13,7 @@ import { MessageHost } from "@/components/clients/MessageComposer";
 import { useJobWatcher } from "@/lib/client/jobs";
 import { useDue } from "@/lib/client/due";
 import { usePwaBoot } from "@/lib/client/pwa";
-import { Notice, Loader } from "@/components/ui";
+import { Notice, PageLoader } from "@/components/ui";
 import { NAV, isBarePath, isPublicPath } from "@/config/navigation";
 import { refreshMe, useMe } from "@/lib/client/me";
 import { bootLang, useLang } from "@/lib/client/lang";
@@ -142,7 +142,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </p>
               </div>
             ) : loading ? (
-              <Loader />
+              <PageLoader />
             ) : forbidden || signedOut ? null : (
               <Fragment key={lang}>{children}</Fragment>
             )}

@@ -3,7 +3,7 @@
 import { useCrumbTitle } from "@/lib/client/crumb";
 import { AUCTIONS } from "@/lib/shared/auctions";
 import { useCostSettings } from "@/lib/client/rates";
-import { ArrowLeft, Camera, CarFront, ChevronDown, CircleCheck, Crosshair, FileSearch, ListChecks, Download, LoaderCircle, Maximize2, Pencil, Printer, ShieldCheck, ThumbsUp, TriangleAlert, Wind } from "lucide-react";
+import { ArrowLeft, Camera, CarFront, ChevronDown, CircleCheck, Crosshair, FileSearch, ListChecks, Download, Maximize2, Pencil, Printer, ShieldCheck, ThumbsUp, TriangleAlert, Wind } from "lucide-react";
 import { DecisionCard } from "@/components/report/DecisionCard";
 import { PartsList } from "@/components/report/PartsList";
 import { ShareReport } from "@/components/report/ShareReport";
@@ -20,7 +20,7 @@ import { ExpertReviewCard } from "@/components/report/ExpertReviewCard";
 import { HistoryMarket } from "@/components/report/HistoryMarket";
 import { PrintReport } from "@/components/report/PrintReport";
 import { ScoreRing } from "@/components/report/ScoreRing";
-import { Button, Notice, Loader } from "@/components/ui";
+import { Button, Notice, PageLoader } from "@/components/ui";
 import { calculate, currencySign, money, moneyRange, usd } from "@/lib/shared/calc";
 import { useCan, useMe } from "@/lib/client/me";
 import { AIRBAG, LEVEL, LEVEL_TONE, LIKELIHOOD, TONE_BG, TONE_TEXT, VERDICT, lotTitle } from "@/lib/shared/labels";
@@ -65,7 +65,7 @@ export default function ReportPage() {
   const report = reports.find((r) => r.id === id);
   useCrumbTitle(report ? lotTitle(report.lot) : null);
 
-  if (!hydrated) return <Loader label={t("Завантажую звіт…")} />;
+  if (!hydrated) return <PageLoader label={t("Завантажую звіт…")} />;
   if (!report) {
     return (
       <div className="card mx-auto max-w-md p-8 text-center">
@@ -90,6 +90,9 @@ export default function ReportPage() {
 
   const { lot, analysis, overrides } = report;
   const live = draft ?? overrides;
+  const repairMin = live.repairMinUsd ?? analysis.repairMinUsd;
+  const repairMax = live.repairMaxUsd ?? analysis.repairMaxUsd;
+  const invalidRepairRange = repairMin > repairMax;
   const cost = calculate(lot, settings, live, {
     min: analysis.repairMinUsd,
     max: analysis.repairMaxUsd,
@@ -154,6 +157,7 @@ export default function ReportPage() {
     scrollToCost();
   };
   const saveEditing = () => {
+    if (invalidRepairRange) return;
     if (draft && dirty) updateReport(report.id, { overrides: draft });
     setDraft(null);
     setSavedNote(Boolean(draft && dirty));
@@ -281,7 +285,7 @@ export default function ReportPage() {
                   <Printer className="size-4" /> {t("Друкувати")}
                 </Button>
                 <Button onClick={() => void savePdf()} disabled={pdfBusy}>
-                  {pdfBusy ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
+                  {pdfBusy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <Download className="size-4" />}
                   {pdfBusy ? t("Готую PDF…") : t("Завантажити PDF")}
                 </Button>
               </>
@@ -626,9 +630,14 @@ export default function ReportPage() {
                       {t("Змініть значення нижче: підсумок угорі перераховується одразу, але в звіт зміни потраплять лише після кнопки «Зберегти зміни». Суми в таблиці теж можна виправити.")}
                     </p>
                     <div className="grid gap-3 sm:grid-cols-3">
-                      <EditField label={`${t("Ремонт від")}, ${sign}`} value={Math.round(cost.repairMinUsd * cost.rate)} onChange={(v) => setOverride("repairMinUsd", v / cost.rate)} />
-                      <EditField label={`${t("Ремонт до")}, ${sign}`} value={Math.round(cost.repairMaxUsd * cost.rate)} onChange={(v) => setOverride("repairMaxUsd", v / cost.rate)} />
+                      <EditField label={`${t("Ремонт від")}, ${sign}`} value={Math.round(repairMin * cost.rate)} onChange={(v) => setOverride("repairMinUsd", v / cost.rate)} />
+                      <EditField label={`${t("Ремонт до")}, ${sign}`} value={Math.round(repairMax * cost.rate)} onChange={(v) => setOverride("repairMaxUsd", v / cost.rate)} />
                       <EditField label={`${t("Ринок в Україні")}, ${sign}`} value={Math.round(cost.marketPriceUsd * cost.rate)} onChange={(v) => (pl ? setOverride("marketPricePln", v) : setOverride("marketPriceUsd", v))} />
+                      {invalidRepairRange && (
+                        <p role="alert" className="text-xs font-semibold text-bad sm:col-span-3">
+                          {t("Мінімальна вартість ремонту не може перевищувати максимальну.")}
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}
@@ -649,7 +658,7 @@ export default function ReportPage() {
                     <Button variant="secondary" onClick={cancelEditing}>
                       {t("Скасувати")}
                     </Button>
-                    <Button onClick={saveEditing} disabled={!dirty}>
+                    <Button onClick={saveEditing} disabled={!dirty || invalidRepairRange}>
                       <CircleCheck className="size-4.5" /> {t("Зберегти зміни")}
                     </Button>
                   </div>

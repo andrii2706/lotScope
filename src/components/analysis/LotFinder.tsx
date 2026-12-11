@@ -1,7 +1,8 @@
 "use client";
 
 import { auctionLotUrl, isAuctionName } from "@/lib/shared/auctions";
-import { LoaderCircle, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import { PageLoader } from "@/components/ui/Loader";
 import { useEffect, useRef, useState } from "react";
 import { parseLotQuery } from "@/lib/shared/auction";
 import { Button, Notice, OutLink } from "@/components/ui";
@@ -123,10 +124,12 @@ export function LotFinder({
           disabled={disabled || busy}
         />
         <Button type="submit" disabled={disabled || busy || !query.trim()}>
-          {busy ? <LoaderCircle className="size-4.5 animate-spin" /> : <Search className="size-4.5" />}
+          {busy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <Search className="size-4.5" />}
           {busy ? t("Шукаю…") : t("Знайти")}
         </Button>
       </form>
+
+      {busy && <PageLoader label={result?.found ? t("Завантажую фото лота…") : t("Шукаю лот…")} />}
 
       {error && (
         <div className="mt-4">

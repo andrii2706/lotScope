@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, ImagePlus, LoaderCircle, ScanEye, X } from "lucide-react";
+import { Camera, ImagePlus, ScanEye, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Lightbox } from "@/components/ui/Lightbox";
 import { MAX_PHOTOS } from "@/lib/shared/defaults";
@@ -83,7 +83,7 @@ export function PhotoUploader({
       >
         <span className="mb-3 grid size-12 place-items-center rounded-xl bg-accent text-accent-ink transition group-hover:scale-105">
           {busy ? (
-            <LoaderCircle className="size-6 animate-spin" />
+            <span aria-hidden className="loading loading-ring loading-md" />
           ) : (
             <ImagePlus className="size-6" strokeWidth={2} />
           )}
