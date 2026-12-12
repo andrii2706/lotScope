@@ -55,7 +55,11 @@ export default function CompanyPage() {
     setError("");
     try {
       await api("/api/admin", { body: { companyId: id, ...body } });
-      reload();
+
+      if (body.action !== "deleteCompany") {
+        reload();
+      }
+
       return true;
     } catch (e) {
       setError(userMessage(e, t("Не вдалося.")));

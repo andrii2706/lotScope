@@ -173,3 +173,19 @@ test("лот без дати аукціону мапиться з поточно
   assert.equal(mapped.lot.mileage, 21000);
   assert.deepEqual(salePricesFrom({ data: [raw.data] }), [7000]);
 });
+
+test("відхиляє некоректні формати пошуку лота", () => {
+  const invalidQueries = [
+    "",
+    "hello",
+    "123",
+    "WBA8Z9C50KB22000",
+    "https://www.copart.com/",
+    "https://www.iaai.com/",
+    "https://example.com",
+  ];
+
+  for (const query of invalidQueries) {
+    assert.equal(parseLotQuery(query).kind, "unknown");
+  }
+});

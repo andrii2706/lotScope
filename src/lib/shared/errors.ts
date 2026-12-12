@@ -12,7 +12,20 @@ export function serverText(s: string): string {
 }
 
 export function userMessage(error: unknown, fallback = GENERIC_MESSAGE): string {
-  if (typeof console !== "undefined") console.error("[LotScope]", error);
+  if (typeof console !== "undefined") {
+    const status =
+      error instanceof Error &&
+        "status" in error &&
+        typeof error.status === "number"
+        ? error.status
+        : undefined;
+
+    if (status !== undefined && status >= 400 && status < 500) {
+      console.warn("[LotScope]", error);
+    } else {
+      console.error("[LotScope]", error);
+    }
+  }
   if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) return tr(TIMEOUT_MESSAGE);
   if (error instanceof TypeError) return tr(NETWORK_MESSAGE);
   if (error instanceof Error && isUserText(error.message)) return tr(error.message);
