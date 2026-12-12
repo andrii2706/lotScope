@@ -20,7 +20,7 @@ import { VinHistoryPanel } from "@/components/analysis/VinHistoryPanel";
 import { useVinHistory } from "@/lib/client/useVinHistory";
 import { Button, Field, Notice, NumberInput, PageHeader, Segmented, Select, StepCard } from "@/components/ui";
 import { EMPTY_LOT, MAX_PHOTOS, PENDING_ANALYSIS } from "@/lib/shared/defaults";
-import { pricingSettings, usBuiltVin } from "@/lib/shared/calcPl";
+import { marketUsdPl, pricingSettings, usBuiltVin } from "@/lib/shared/calcPl";
 import { fitPhotosForAnalysis, preparePhoto } from "@/lib/client/images";
 import { useLessons } from "@/lib/client/lessons";
 import { refreshMe, useMe } from "@/lib/client/me";
@@ -42,6 +42,7 @@ export default function NewAnalysisPage() {
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState(0);
   const [error, setError] = useState("");
+  const [invalidBid, setInvalidBid] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const [history, setHistory] = useState<HistoryFile[]>([]);
   const [comparables, setComparables] = useState<Comparables | null>(null);
@@ -136,6 +137,21 @@ export default function NewAnalysisPage() {
     if (prepared.length > 0) setPhotos((prev) => [...prev, ...prepared].slice(0, MAX_PHOTOS));
   }
 
+  const marketPrice = pl
+    ? marketUsdPl(lot, getSettings(), {})
+    : lot.marketPriceUsd;
+
+  const marketWarning =
+    marketPrice > 0 && marketPrice < lot.bidUsd;
+
+  const renderMarketWarning = () =>
+    marketWarning ? (
+      <p role="status" className="mt-1 text-xs font-semibold text-warn">
+        {pl
+          ? t("Схоже на помилку — ціна у злотих.")
+          : t("Схоже на помилку — ціна в доларах.")}
+      </p>
+    ) : null;
   const photosDone = photos.length > 0;
   const carDone = Boolean(lot.make.trim() && lot.model.trim() && lot.year);
   const pricesDone = lot.bidUsd > 0 && (pl ? (lot.marketPricePln ?? 0) > 0 : lot.marketPriceUsd > 0);
@@ -149,7 +165,8 @@ export default function NewAnalysisPage() {
     lot.airbags !== "unknown" ? "x" : "",
     lot.runStatus !== "unknown" ? "x" : "",
   ].filter(Boolean).length;
-  const ready = photosDone && carDone;
+  const bidValid = !invalidBid && lot.bidUsd >= 0;
+  const ready = photosDone && carDone && bidValid;
 
   const checklist = [
     { label: t("Фото лота"), done: photosDone, required: true, href: "#step-photos", note: photosDone ? t("{v0} фото", { v0: photos.length }) : t("додайте хоча б одне") },
@@ -415,11 +432,23 @@ export default function NewAnalysisPage() {
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label={t("Очікувана ставка на аукціоні")}>
-                <NumberInput large value={lot.bidUsd} onChange={(v) => set("bidUsd", v)} suffix="$" />
+                <NumberInput
+                  large
+                  value={lot.bidUsd}
+                  onChange={(v) => set("bidUsd", v)}
+                  onInvalid={setInvalidBid}
+                  suffix="$"
+                />
+                {!bidValid && (
+                  <p role="alert" className="mt-1 text-xs font-semibold text-bad">
+                    {t("Ставка не може бути від'ємною.")}
+                  </p>
+                )}
               </Field>
               {pl ? (
                 <Field label="Cena takiego auta w Polsce" hint="Mediana podobnych ogłoszeń, np. na Otomoto. Wpisz ręcznie.">
                   <NumberInput large value={lot.marketPricePln ?? 0} onChange={(v) => setLot((prev) => ({ ...prev, marketPricePln: v, marketSource: "" }))} suffix="zł" />
+                  {renderMarketWarning()}
                 </Field>
               ) : (
                 <Field label={t("Ціна такого авто в Україні")} hint={lot.marketSource ? t("з AUTO.RIA") : undefined}>
@@ -429,6 +458,7 @@ export default function NewAnalysisPage() {
                     onChange={(v) => setLot((prev) => ({ ...prev, marketPriceUsd: v, marketSource: "" }))}
                     suffix="$"
                   />
+                    {renderMarketWarning()}
                 </Field>
               )}
               {pl && regionOf(lot.auction) !== "eu" && (
@@ -627,13 +657,12 @@ export default function NewAnalysisPage() {
                   >
                     <span
                       aria-hidden
-                      className={`grid size-6 shrink-0 place-items-center rounded-full ${
-                        item.done
+                      className={`grid size-6 shrink-0 place-items-center rounded-full ${item.done
                           ? "bg-good text-on-ink"
                           : item.required
                             ? "border-2 border-ink/25"
                             : "border-2 border-dashed border-ink/20"
-                      }`}
+                        }`}
                     >
                       {item.done && <Check className="size-3.5" strokeWidth={3.5} />}
                     </span>

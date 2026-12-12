@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, LoaderCircle, Sparkles } from "lucide-react";
+import { Copy, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Button, toast } from "@/components/ui";
 import { copyText } from "@/lib/client/clipboard";
@@ -35,7 +35,7 @@ export function DemoCompany({ onCreate }: { onCreate: (b: Record<string, unknown
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button onClick={() => void create("ua")} disabled={busy}>
-          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />} {t("Створити демо (Україна)")}
+          {busy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <Sparkles className="size-4" />} {t("Створити демо (Україна)")}
         </Button>
         <Button variant="secondary" onClick={() => void create("pl")} disabled={busy}>
           {t("Створити демо (Польща)")}

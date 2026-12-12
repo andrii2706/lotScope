@@ -1,6 +1,6 @@
 "use client";
 
-import { CarFront, ExternalLink, LoaderCircle, RefreshCw, Sparkles } from "lucide-react";
+import { CarFront, ExternalLink, RefreshCw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, Loader } from "@/components/ui";
@@ -63,7 +63,7 @@ export function ClientMatches({ clientId, hasWish }: { clientId: string; hasWish
         </h2>
         {hasWish && configured && (
           <Button variant="ghost" onClick={() => void refresh()} disabled={busy}>
-            {busy ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} {t("Оновити")}
+            {busy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <RefreshCw className="size-4" />} {t("Оновити")}
           </Button>
         )}
       </div>

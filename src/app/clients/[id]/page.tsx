@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Check, Columns3, ExternalLink, FileText, Mail, MessageCircle, Pencil, Phone, Plus, Search, Send, Trash2, Unlink } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Notice, PageHeader, Select, confirmDialog, Loader } from "@/components/ui";
+import { Button, Notice, PageHeader, Select, confirmDialog, PageLoader } from "@/components/ui";
 import { EventComposer } from "@/components/clients/EventComposer";
 import { Timeline } from "@/components/clients/Timeline";
 import { MessageCard } from "@/components/clients/MessageComposer";
@@ -76,7 +76,7 @@ export default function ClientPage() {
       </div>
     );
   }
-  if (!data) return <Loader />;
+  if (!data) return <PageLoader />;
   const c = data.client;
   const links = contactLinks(c);
   const fuel: Record<string, string> = { petrol: t("Бензин"), diesel: t("Дизель"), hybrid: t("Гібрид"), electric: t("Електро") };

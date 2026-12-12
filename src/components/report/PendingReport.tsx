@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, LoaderCircle, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, confirmDialog } from "@/components/ui";
@@ -37,7 +37,7 @@ export function PendingReport({ report }: { report: Report }) {
       <p className="mb-6 text-sm text-muted">{lotDescription(report.lot).slice(0, 2).join(" ")}</p>
       <section className={`card mb-6 flex flex-wrap items-start gap-4 p-5 sm:p-6 ${failed ? "border-bad/30" : ""}`}>
         <span className={`grid size-12 shrink-0 place-items-center rounded-xl ${failed ? "bg-bad-bg text-bad" : "bg-panel2 text-accent-text"}`}>
-          {failed ? <TriangleAlert className="size-6" /> : <LoaderCircle className="size-6 animate-spin" />}
+          {failed ? <TriangleAlert className="size-6" /> : <span aria-hidden className="loading loading-ring loading-md" />}
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold">{failed ? t("Аналіз не вдався") : t("ШІ аналізує фото")}</h2>

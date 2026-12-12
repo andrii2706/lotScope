@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, LoaderCircle, TrendingUp } from "lucide-react";
+import { ExternalLink, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usd } from "@/lib/shared/calc";
 import { responseMessage } from "@/lib/shared/errors";
@@ -66,7 +66,7 @@ export function MarketPrice({ lot, onPrice }: { lot: LotInput; onPrice: (usdValu
         title={ready ? t("Порахувати медіану схожих авто на AUTO.RIA") : t("Спершу вкажіть марку, модель і рік")}
         className="inline-flex h-10 items-center gap-2 rounded-xl border border-line2 bg-surface px-4 text-sm font-bold transition hover:bg-panel2 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {busy ? <LoaderCircle className="size-4 animate-spin" /> : <TrendingUp className="size-4 text-accent-text" />}
+        {busy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <TrendingUp className="size-4 text-accent-text" />}
         {busy ? t("Шукаю ціни на AUTO.RIA…") : t("Оцінити ринкову ціну за AUTO.RIA")}
       </button>
       {result && (

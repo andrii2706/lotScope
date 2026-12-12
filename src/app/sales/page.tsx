@@ -6,7 +6,7 @@ import { Download } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BarList } from "@/components/stats/BarList";
-import { Button, Notice, PageHeader, Segmented, Select, Loader } from "@/components/ui";
+import { Button, Notice, PageHeader, Segmented, Select, PageLoader } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { usd } from "@/lib/shared/calc";
 import { userMessage } from "@/lib/shared/errors";
@@ -115,7 +115,7 @@ export default function SalesPage() {
       </section>
 
       {!data || !totals ? (
-        <Loader />
+        <PageLoader />
       ) : (
         <>
           <section className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">

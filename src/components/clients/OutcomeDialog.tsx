@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, LoaderCircle, X } from "lucide-react";
+import { CircleCheck, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, NumberInput, Select, toast, Loader } from "@/components/ui";
 import { getClient, updateClient } from "@/lib/client/clients";
@@ -173,7 +173,7 @@ function OutcomeDialog({ req }: { req: OutcomeRequest }) {
           )}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy}>
-              {busy ? <LoaderCircle className="size-4 animate-spin" /> : <CircleCheck className="size-4" />} {t("Зберегти")}
+              {busy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <CircleCheck className="size-4" />} {t("Зберегти")}
             </Button>
             <Button variant="secondary" onClick={() => closeOutcome(null)}>
               {t("Скасувати")}

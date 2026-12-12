@@ -3,7 +3,7 @@
 import { useCrumbTitle } from "@/lib/client/crumb";
 import { AUCTIONS } from "@/lib/shared/auctions";
 import { useCostSettings } from "@/lib/client/rates";
-import { ArrowLeft, Camera, CarFront, ChevronDown, CircleCheck, Crosshair, FileSearch, ListChecks, Download, LoaderCircle, Maximize2, Pencil, Printer, ShieldCheck, ThumbsUp, TriangleAlert, Wind } from "lucide-react";
+import { ArrowLeft, Camera, CarFront, ChevronDown, CircleCheck, Crosshair, FileSearch, ListChecks, Download, Maximize2, Pencil, Printer, ShieldCheck, ThumbsUp, TriangleAlert, Wind } from "lucide-react";
 import { DecisionCard } from "@/components/report/DecisionCard";
 import { PartsList } from "@/components/report/PartsList";
 import { ShareReport } from "@/components/report/ShareReport";
@@ -20,7 +20,7 @@ import { ExpertReviewCard } from "@/components/report/ExpertReviewCard";
 import { HistoryMarket } from "@/components/report/HistoryMarket";
 import { PrintReport } from "@/components/report/PrintReport";
 import { ScoreRing } from "@/components/report/ScoreRing";
-import { Button, Notice, Loader } from "@/components/ui";
+import { Button, Notice, PageLoader } from "@/components/ui";
 import { calculate, currencySign, money, moneyRange, usd } from "@/lib/shared/calc";
 import { useCan, useMe } from "@/lib/client/me";
 import { AIRBAG, LEVEL, LEVEL_TONE, LIKELIHOOD, TONE_BG, TONE_TEXT, VERDICT, lotTitle } from "@/lib/shared/labels";
@@ -65,7 +65,7 @@ export default function ReportPage() {
   const report = reports.find((r) => r.id === id);
   useCrumbTitle(report ? lotTitle(report.lot) : null);
 
-  if (!hydrated) return <Loader label={t("Завантажую звіт…")} />;
+  if (!hydrated) return <PageLoader label={t("Завантажую звіт…")} />;
   if (!report) {
     return (
       <div className="card mx-auto max-w-md p-8 text-center">
@@ -101,6 +101,18 @@ export default function ReportPage() {
   const VerdictIcon = VERDICT_ICON[analysis.verdict] ?? VERDICT_ICON.caution;
   const forClient = mode === "client";
   const bid = live.bidUsd ?? lot.bidUsd;
+  const marketPln = live.marketPricePln ?? lot.marketPricePln;
+  const marketUsd =
+    settings.market === "pl" && marketPln != null && Number.isFinite(marketPln)
+      ? marketPln / cost.rate
+      : live.marketPriceUsd ?? lot.marketPriceUsd;
+
+  const hasNegativeAmounts = [bid, repairMin, repairMax, marketUsd].some(
+    (value) => value < 0,
+  );
+
+  const invalidPricing =
+    hasNegativeAmounts || (marketUsd > 0 && marketUsd < bid);
   const hasMarket = cost.marketPriceUsd > 0;
   const activePhoto = Math.min(photo, Math.max(0, report.photos.length - 1));
   const canEditAmounts = !forClient && (report.id.startsWith("tmp-") || canExpert || (canSave && me.status === "ready" && Boolean(me.user) && report.authorId === me.user?.id));
@@ -285,7 +297,7 @@ export default function ReportPage() {
                   <Printer className="size-4" /> {t("Друкувати")}
                 </Button>
                 <Button onClick={() => void savePdf()} disabled={pdfBusy}>
-                  {pdfBusy ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
+                  {pdfBusy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <Download className="size-4" />}
                   {pdfBusy ? t("Готую PDF…") : t("Завантажити PDF")}
                 </Button>
               </>
@@ -303,7 +315,13 @@ export default function ReportPage() {
             </Notice>
           </div>
         )}
-
+        {invalidPricing && (
+          <div className="mb-5">
+            <Notice tone="warn" title={t("Перевірте ставку й ринкову ціну")}>
+              {t("Звіт містить некоректні вхідні суми. Перевірте дані перед використанням розрахунку.")}
+            </Notice>
+          </div>
+        )}
         {report.demo && (
           <div className="mb-5">
             <Notice tone="warn" title={t("Демо-звіт: це не аналіз ваших фото")}>

@@ -15,7 +15,7 @@ import { LOST_REASON_LABEL } from "@/lib/shared/outcome";
 import { usd } from "@/lib/shared/calc";
 import { setLocalPref, useLocalPref } from "@/lib/client/localPref";
 import { useEffect, useMemo, useState } from "react";
-import { Button, Notice, PageHeader, Select, Loader } from "@/components/ui";
+import { Button, Notice, PageHeader, Select, PageLoader } from "@/components/ui";
 import { StatusPill } from "@/components/clients/StatusPill";
 import { listClients, updateClient } from "@/lib/client/clients";
 import { toast } from "@/components/ui";
@@ -227,7 +227,7 @@ export default function ClientsPage() {
       </section>
 
       {!data ? (
-        <Loader />
+        <PageLoader />
       ) : board ? (
         <ClientBoard clients={clients} onMove={(id, next) => void move(id, next)} />
       ) : clients.length === 0 ? (

@@ -1,8 +1,8 @@
 "use client";
 
-import { Bell, BellOff, CheckCircle2, Download, LoaderCircle, Mail, Send, Smartphone } from "lucide-react";
+import { Bell, BellOff, CheckCircle2, Download, Mail, Send, Smartphone } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, Notice, PageHeader, confirmDialog, toast, Loader } from "@/components/ui";
+import { Button, Notice, PageHeader, confirmDialog, toast, PageLoader } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { useMe } from "@/lib/client/me";
 import { currentPush, enablePush, pushSupported, useInstall } from "@/lib/client/pwa";
@@ -135,7 +135,7 @@ export default function MePage() {
         </div>
       )}
       {!data ? (
-        <Loader />
+        <PageLoader />
       ) : (
         <div className="space-y-5">
           <Section icon={<Send className="size-4" />} title="Telegram">
@@ -156,7 +156,7 @@ export default function MePage() {
               <>
                 <p className="mb-3 text-sm text-muted">{t("Бот нагадуватиме про клієнтів, повідомить, коли звіт готовий, і збереже переписку з клієнтом у його картку.")}</p>
                 <Button onClick={() => void linkTelegram()} disabled={busy === "tg"}>
-                  {busy === "tg" ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />} {t("Підключити Telegram")}
+                  {busy === "tg" ? <span aria-hidden className="loading loading-ring loading-sm" /> : <Send className="size-4" />} {t("Підключити Telegram")}
                 </Button>
               </>
             )}
@@ -181,7 +181,7 @@ export default function MePage() {
               <>
                 <p className="mb-3 text-sm text-muted">{t("Сповіщення прийдуть, навіть коли LotScope закритий: звіт готовий, ранкові кроки по клієнтах.")}</p>
                 <Button onClick={() => void turnOnPush()} disabled={busy === "push"}>
-                  {busy === "push" ? <LoaderCircle className="size-4 animate-spin" /> : <Bell className="size-4" />} {t("Увімкнути сповіщення")}
+                  {busy === "push" ? <span aria-hidden className="loading loading-ring loading-sm" /> : <Bell className="size-4" />} {t("Увімкнути сповіщення")}
                 </Button>
               </>
             )}

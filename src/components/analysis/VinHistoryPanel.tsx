@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, Gavel, LoaderCircle, ScrollText } from "lucide-react";
+import { CircleAlert, Gavel, ScrollText } from "lucide-react";
 import { OutLink } from "@/components/ui";
 import { usd } from "@/lib/shared/calc";
 import { mileageIssues, odometerReadings } from "@/lib/shared/vinhistory";
@@ -18,7 +18,7 @@ export function VinHistoryPanel({ state }: { state: VinHistoryState }) {
   if (state.status === "loading") {
     return (
       <p className="flex items-center gap-2 rounded-xl border border-line2 bg-paper px-4 py-3 text-sm font-bold">
-        <LoaderCircle className="size-4.5 animate-spin text-accent-text" /> {t("Шукаю історію за VIN")} {state.vin}…
+        <span aria-hidden className="loading loading-ring loading-sm text-accent-text" /> {t("Шукаю історію за VIN")} {state.vin}…
       </p>
     );
   }

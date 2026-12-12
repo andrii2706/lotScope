@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, Paperclip, Send, X } from "lucide-react";
+import { Paperclip, Send, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button, Field } from "@/components/ui";
 import { EVENT_KINDS, KIND_LABEL } from "@/lib/shared/clients";
@@ -123,7 +123,7 @@ export function EventComposer({ clientId, onSaved }: { clientId: string; onSaved
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={busy}>
-          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />} {t("Додати запис")}
+          {busy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <Send className="size-4" />} {t("Додати запис")}
         </Button>
         <Button variant="secondary" onClick={() => input.current?.click()} disabled={busy || files.length >= MAX_FILES}>
           <Paperclip className="size-4" /> {t("Скриншот чи файл")}

@@ -10,7 +10,7 @@ export const DEFAULT_SETTINGS: Settings = {
   companyContact: "",
   logoDataUrl: "",
   accentColor: "#2b59ff",
-  theme: "light",
+  theme: "system",
   expertName: "",
 
   eurUsd: 1.16,
