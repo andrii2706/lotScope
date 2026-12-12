@@ -145,12 +145,12 @@ export function searchHrefFromWish(wish: ClientWish, clientId: string): string {
 }
 
 export interface ContactLink {
-  kind: "phone" | "telegram" | "viber" | "whatsapp" | "email";
+  kind: "phone" | "telegram" | "viber" | "whatsapp" | "email" | "instagram";
   label: string;
   href: string;
 }
 
-export function contactLinks(c: { phone: string; email: string; messenger: string }): ContactLink[] {
+export function contactLinks(c: { phone: string; email: string; messenger: string; instagram?: string }): ContactLink[] {
   const links: ContactLink[] = [];
   const digits = phoneDigits(c.phone);
   if (digits.length >= 9) {
@@ -162,6 +162,14 @@ export function contactLinks(c: { phone: string; email: string; messenger: strin
   if (handle) links.push({ kind: "telegram", label: "Telegram", href: `https://t.me/${handle[1]}` });
   else if (digits.length >= 9) links.push({ kind: "telegram", label: "Telegram", href: `https://t.me/+${digits}` });
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim())) links.push({ kind: "email", label: "Email", href: `mailto:${c.email.trim()}` });
+  const instagram = normalizeInstagram(c.instagram);
+  if (instagram) {
+    links.push({
+      kind: "instagram",
+      label: "Instagram",
+      href: `https://www.instagram.com/${instagram}/`,
+    });
+  }
   return links;
 }
 
@@ -211,4 +219,20 @@ export function freshnessLabel(f: ContactFreshness): string {
   if (f.level === "never") return f.days > 0 ? t("Контакту ще не було · {v0} дн.", { v0: f.days }) : t("Контакту ще не було");
   if (f.days <= 1) return t("Контакт учора");
   return t("Без контакту {v0} дн.", { v0: f.days });
+}
+
+export function normalizeInstagram(value: unknown): string {
+  if (typeof value !== "string") return "";
+
+  const raw = value.trim();
+  if (!raw) return "";
+
+  const urlMatch = /^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([A-Za-z0-9._]{1,30})\/?(?:[?#].*)?$/i.exec(raw);
+
+  const username = (urlMatch?.[1] ?? raw).replace(/^@/, "");
+
+  if (!/^[A-Za-z0-9._]{1,30}$/.test(username)) return "";
+  if (username.startsWith(".") || username.endsWith(".") || username.includes("..")) return "";
+
+  return username;
 }

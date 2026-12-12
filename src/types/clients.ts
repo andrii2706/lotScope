@@ -30,6 +30,7 @@ export interface ClientSummary {
   phone: string;
   email: string;
   messenger: string;
+  instagram: string;
   source: string;
   status: ClientStatus;
   wish: ClientWish;
@@ -100,6 +101,7 @@ export interface ClientInput {
   phone: string;
   email: string;
   messenger: string;
+  instagram: string;
   source: string;
   channel?: ContactChannel | "";
   note: string;
