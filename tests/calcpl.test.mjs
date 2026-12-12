@@ -94,3 +94,45 @@ test("NBP table", () => {
   assert.deepEqual(r, { usdPln: 3.71, eurPln: 4.26, date: "2026-11-20" });
   assert.equal(parseNbp([{ rates: [{ code: "USD", mid: 3.7 }] }]), null);
 });
+
+test("negative bid and repair costs are treated as zero", () => {
+  const cost = calculate(
+    { ...LOT, bidUsd: -10000, marketPricePln: 40000 },
+    S,
+    {},
+    { min: -3000, max: -1000 },
+  );
+
+  assert.equal(line(cost, "bid").usd, 0);
+  assert.equal(cost.repairMinUsd, 0);
+  assert.equal(cost.repairMaxUsd, 0);
+  assert.ok(cost.totalMinUsd >= 0);
+  assert.ok(cost.totalMidUsd >= 0);
+  assert.ok(cost.totalMaxUsd >= 0);
+  assert.ok(cost.savingsPct <= 100);
+});
+
+test("negative manual cost overrides are treated as zero", () => {
+  const cost = calculate(
+    { ...LOT, marketPricePln: 40000 },
+    S,
+    {
+      bidUsd: -10000,
+      auctionFeeUsd: -500,
+      inlandUsUsd: -500,
+      oceanUsd: -1500,
+      repairMinUsd: -3000,
+      repairMaxUsd: -1000,
+    },
+    { min: 1000, max: 2000 },
+  );
+
+  assert.equal(line(cost, "bid").usd, 0);
+  assert.equal(line(cost, "auctionFee").usd, 0);
+  assert.equal(line(cost, "inlandUs").usd, 0);
+  assert.equal(line(cost, "ocean").usd, 0);
+  assert.equal(cost.repairMinUsd, 0);
+  assert.equal(cost.repairMaxUsd, 0);
+  assert.ok(cost.totalMinUsd >= 0);
+  assert.ok(cost.savingsPct <= 100);
+});

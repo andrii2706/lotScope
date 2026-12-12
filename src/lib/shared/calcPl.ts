@@ -5,7 +5,8 @@ import type { Region } from "@/types/auction";
 import type { CostOverrides, LotInput, Settings } from "@/types/report";
 
 const round = (n: number) => Math.round(n);
-const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+const num = (v: unknown, fallback = 0) =>
+  Math.max(0, typeof v === "number" && Number.isFinite(v) ? v : fallback);
 const pln = (n: number) => `${Math.round(n).toLocaleString("pl-PL")} zł`;
 const pct = (n: number) => `${n.toLocaleString("pl-PL")} %`;
 
@@ -61,7 +62,7 @@ function resolve(lot: LotInput, s: Settings, o: CostOverrides, bidOverride?: num
   const local = (v: number) => v / rate;
   const region = regionOf(lot.auction);
   const r = regionalRates(region, s);
-  const bid = bidOverride ?? num(o.bidUsd, lot.bidUsd);
+  const bid = num(bidOverride, num(o.bidUsd, lot.bidUsd));
   const eu = region === "eu";
   return {
     bid,

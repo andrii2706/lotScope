@@ -120,3 +120,59 @@ test("регіони: логістика Канади, ЄС і ОАЕ та ми�
   assert.equal(line(ae, "deliveryUa"), settings.aeDeliveryUsd);
   assert.equal(line(ae, "auctionFee"), Math.round(8000 * settings.auctionFeePct / 100 + settings.auctionFeeFixedUsd));
 });
+
+test("від'ємна ставка та ремонт рахуються як 0", () => {
+  const lot = {
+    ...EMPTY_LOT,
+    bidUsd: -10000,
+    marketPriceUsd: 10000,
+  };
+
+  const r = calculate(
+    lot,
+    settings,
+    {},
+    { min: -3000, max: -1000 },
+    NOW,
+  );
+
+  assert.equal(line(r, "bid"), 0);
+  assert.equal(r.repairMinUsd, 0);
+  assert.equal(r.repairMaxUsd, 0);
+  assert.ok(r.totalMinUsd >= 0);
+  assert.ok(r.totalMidUsd >= 0);
+  assert.ok(r.totalMaxUsd >= 0);
+  assert.ok(r.savingsPct <= 100);
+});
+
+test("від'ємні ручні перевизначення витрат рахуються як 0", () => {
+  const lot = {
+    ...EMPTY_LOT,
+    bidUsd: 5000,
+    marketPriceUsd: 10000,
+  };
+
+  const r = calculate(
+    lot,
+    settings,
+    {
+      bidUsd: -10000,
+      auctionFeeUsd: -500,
+      inlandUsUsd: -500,
+      oceanUsd: -1500,
+      repairMinUsd: -3000,
+      repairMaxUsd: -1000,
+    },
+    { min: 1000, max: 2000 },
+    NOW,
+  );
+
+  assert.equal(line(r, "bid"), 0);
+  assert.equal(line(r, "auctionFee"), 0);
+  assert.equal(line(r, "inlandUs"), 0);
+  assert.equal(line(r, "ocean"), 0);
+  assert.equal(r.repairMinUsd, 0);
+  assert.equal(r.repairMaxUsd, 0);
+  assert.ok(r.totalMinUsd >= 0);
+  assert.ok(r.savingsPct <= 100);
+});

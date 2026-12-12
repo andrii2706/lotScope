@@ -101,6 +101,18 @@ export default function ReportPage() {
   const VerdictIcon = VERDICT_ICON[analysis.verdict] ?? VERDICT_ICON.caution;
   const forClient = mode === "client";
   const bid = live.bidUsd ?? lot.bidUsd;
+  const marketPln = live.marketPricePln ?? lot.marketPricePln;
+  const marketUsd =
+    settings.market === "pl" && marketPln != null && Number.isFinite(marketPln)
+      ? marketPln / cost.rate
+      : live.marketPriceUsd ?? lot.marketPriceUsd;
+
+  const hasNegativeAmounts = [bid, repairMin, repairMax, marketUsd].some(
+    (value) => value < 0,
+  );
+
+  const invalidPricing =
+    hasNegativeAmounts || (marketUsd > 0 && marketUsd < bid);
   const hasMarket = cost.marketPriceUsd > 0;
   const activePhoto = Math.min(photo, Math.max(0, report.photos.length - 1));
   const canEditAmounts = !forClient && (report.id.startsWith("tmp-") || canExpert || (canSave && me.status === "ready" && Boolean(me.user) && report.authorId === me.user?.id));
@@ -303,7 +315,13 @@ export default function ReportPage() {
             </Notice>
           </div>
         )}
-
+        {invalidPricing && (
+          <div className="mb-5">
+            <Notice tone="warn" title={t("Перевірте ставку й ринкову ціну")}>
+              {t("Звіт містить некоректні вхідні суми. Перевірте дані перед використанням розрахунку.")}
+            </Notice>
+          </div>
+        )}
         {report.demo && (
           <div className="mb-5">
             <Notice tone="warn" title={t("Демо-звіт: це не аналіз ваших фото")}>

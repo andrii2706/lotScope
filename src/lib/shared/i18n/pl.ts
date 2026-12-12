@@ -1485,6 +1485,8 @@ export const PL: Record<string, string> = {
   "Продажів: {v0} ({v1}).": "Sprzedaży: {v0} ({v1}).",
   "Продано": "Sprzedane",
   "Продано авто": "Sprzedane auta",
+  "Перевірте ставку й ринкову ціну": "Sprawdź stawkę i cenę rynkową.",
+  "Звіт містить некоректні вхідні суми. Перевірте дані перед використанням розрахунку.": "Raport zawiera nieprawidłowe kwoty. Sprawdź dane przed skorzystaniem z kalkulacji.",
   "Продовжити з Google": "Kontynuuj z Google",
   "Прожитковий мінімум": "Minimum socjalne",
   "Прострочених кроків: {v0}": "Zaległych kroków: {v0}",
