@@ -2,7 +2,7 @@ import type { FuelType, LotInput } from "@/types/report";
 import type { OutboundLink } from "@/types/ui";
 
 export interface LotQuery {
-  kind: "vin" | "lot" | "unknown";
+  kind: "vin" | "lot";
   value: string;
   auction: AuctionName;
 }

@@ -24,7 +24,7 @@ test("розпізнає VIN з пробілами і в посиланні bid.
 
 test("голий номер лота", () => {
   assert.deepEqual(parseLotQuery("46058418"), { kind: "lot", value: "46058418", auction: "Other" });
-  assert.equal(parseLotQuery("hello").kind, "unknown");
+  assert.equal(parseLotQuery("hello"), undefined);
 });
 
 test("посилання для VIN містять Carfax і AutoCheck", () => {
@@ -186,6 +186,6 @@ test("відхиляє некоректні формати пошуку лота
   ];
 
   for (const query of invalidQueries) {
-    assert.equal(parseLotQuery(query).kind, "unknown");
+    assert.equal(parseLotQuery(query), undefined);
   }
 });

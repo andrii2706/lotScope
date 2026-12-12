@@ -7,9 +7,9 @@ import { t } from "./i18n.ts";
 
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
-export function parseLotQuery(input: string): LotQuery {
+export function parseLotQuery(input: string): LotQuery | undefined {
   const raw = input.trim();
-  if (!raw) return { kind: "unknown", value: "", auction: "Other" };
+  if (!raw) return undefined;
 
   const lower = raw.toLowerCase();
   const auction: AuctionName = /copart\.ca\b/.test(lower)
@@ -43,11 +43,11 @@ export function parseLotQuery(input: string): LotQuery {
   if (VIN_RE.test(compact)) return { kind: "vin", value: compact, auction };
   if (/^\d{6,10}$/.test(compact)) return { kind: "lot", value: compact, auction };
 
-  return { kind: "unknown", value: raw, auction };
+  return undefined;
 }
 
-export function searchLinks(q: LotQuery, car?: { year?: number; make?: string; model?: string }): SearchLink[] {
-  if (q.kind === "unknown" || !q.value) return [];
+export function searchLinks(q: LotQuery | undefined, car?: { year?: number; make?: string; model?: string }): SearchLink[] {
+  if (!q || !q.value) return [];
   const enc = encodeURIComponent(q.value);
   const links: SearchLink[] = [];
 

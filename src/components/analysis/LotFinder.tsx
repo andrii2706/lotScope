@@ -38,7 +38,7 @@ export function LotFinder({
 
   function onPaste(e: React.ClipboardEvent<HTMLInputElement>) {
     const pasted = e.clipboardData.getData("text").trim();
-    if (pasted && parseLotQuery(pasted).kind !== "unknown") {
+    if (pasted && parseLotQuery(pasted)) {
       e.preventDefault();
       setQuery(pasted);
       void run(pasted);
@@ -48,7 +48,7 @@ export function LotFinder({
   async function run(input: string) {
     if (!input.trim() || busy) return;
 
-    if (parseLotQuery(input).kind === "unknown") {
+    if (!parseLotQuery(input)) {
       setResult(null);
       setError(t("Вставте посилання на лот Copart чи IAAI, номер лота або VIN з 17 символів."));
       return;
