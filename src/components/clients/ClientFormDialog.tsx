@@ -8,14 +8,14 @@ import { ClientFields } from "@/components/clients/ClientFields";
 import { createClient, getOwners, updateClient } from "@/lib/client/clients";
 import { closeClientForm, useClientForm } from "@/lib/client/clientForm";
 import { currentUser } from "@/lib/client/me";
-import { EMPTY_WISH } from "@/lib/shared/clients";
+import { EMPTY_WISH, normalizeInstagram } from "@/lib/shared/clients";
 import { userMessage } from "@/lib/shared/errors";
 import { t } from "@/lib/shared/i18n";
 import type { ClientInput, ClientOwnerOption, ClientSummary } from "@/types/clients";
 
 function draftOf(c: ClientSummary | null, me: string): ClientInput {
-  if (!c) return { name: "", phone: "", email: "", messenger: "", source: "", channel: "", note: "", wish: { ...EMPTY_WISH }, ownerId: me };
-  return { name: c.name, phone: c.phone, email: c.email, messenger: c.messenger, source: c.source, channel: c.channel, note: c.note, wish: c.wish, ownerId: c.ownerId ?? "" };
+  if (!c) return { name: "", phone: "", email: "", messenger: "", instagram: "", source: "", channel: "", note: "", wish: { ...EMPTY_WISH }, ownerId: me };
+  return { name: c.name, phone: c.phone, email: c.email, messenger: c.messenger, instagram: c.instagram, source: c.source, channel: c.channel, note: c.note, wish: c.wish, ownerId: c.ownerId ?? "" };
 }
 
 export function ClientFormHost() {
@@ -54,6 +54,9 @@ function ClientFormDialog({ client }: { client: ClientSummary | null }) {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!draft.name.trim()) return setProblem(t("Вкажіть ім'я клієнта."));
+    if (draft.instagram.trim() && !normalizeInstagram(draft.instagram)) {
+      return setProblem(t("Вкажіть коректний Instagram username або посилання на профіль."));
+    }
     setBusy(true);
     setProblem("");
     try {

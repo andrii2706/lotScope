@@ -5,8 +5,9 @@ import { query } from "@/lib/server/db";
 import { fail, readJson } from "@/lib/server/http";
 import { route } from "@/lib/server/route";
 import { CLIENT_SELECT, canAssign, clientScope, clientScopeParams, clientScopeSql, findClient, ownerAllowed, ownerOptions, rowToClient, type ClientRow } from "@/lib/server/clients";
-import { cleanText, isChannel, isClientStatus, normalizeWish } from "@/lib/shared/clients";
+import { cleanText, isChannel, isClientStatus, normalizeInstagram, normalizeWish } from "@/lib/shared/clients";
 import { normalizeSource } from "@/lib/shared/sources";
+
 
 async function handleGET(request: Request) {
   const user = await requireUser("clients");
@@ -34,12 +35,16 @@ async function handlePOST(request: Request) {
   const body = await readJson<Record<string, unknown>>(request);
   const name = cleanText(body?.name, 120);
   if (!name) return fail(400, "Вкажіть ім'я клієнта.");
+  const instagram = normalizeInstagram(body?.instagram);
+  if (body?.instagram !== undefined && (typeof body.instagram !== "string" || (body.instagram.trim() && !instagram))) {
+    return fail(400, "Вкажіть коректний Instagram username або посилання на профіль.");
+  }
   const ownerId = cleanText(body?.ownerId, 40) || user.id;
   if (!(await ownerAllowed(user, ownerId))) return fail(403, "Цьому працівнику не можна призначити клієнта.");
   const id = newId();
   await query(
-    `insert into clients (id, company_id, owner_id, name, phone, email, messenger, source, note, wish, channel)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)`,
+    `insert into clients (id, company_id, owner_id, name, phone, email, messenger, instagram, source, note, wish, channel)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12)`,
     [
       id,
       user.companyId,
@@ -48,6 +53,7 @@ async function handlePOST(request: Request) {
       cleanText(body?.phone, 40),
       cleanText(body?.email, 120),
       cleanText(body?.messenger, 80),
+      instagram,
       normalizeSource(body?.source),
       cleanText(body?.note, 2000),
       JSON.stringify(normalizeWish(body?.wish)),

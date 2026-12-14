@@ -51,6 +51,7 @@ export interface ClientRow {
   phone: string;
   email: string;
   messenger: string;
+  instagram: string;
   source: string;
   status: ClientStatus;
   wish: Partial<ClientWish>;
@@ -70,7 +71,7 @@ export interface ClientRow {
   outcome: unknown;
 }
 
-export const CLIENT_SELECT = `select c.id, c.name, c.phone, c.email, c.messenger, c.source, c.channel, c.status, c.wish, c.note, c.owner_id, u.name as owner_name, c.outcome,
+export const CLIENT_SELECT = `select c.id, c.name, c.phone, c.email, c.messenger, c.instagram, c.source, c.channel, c.status, c.wish, c.note, c.owner_id, u.name as owner_name, c.outcome,
        c.created_at, c.updated_at, c.status_at,
        (select count(*)::int from reports r where r.client_id = c.id) as reports,
        (select e.next_step from client_events e where e.client_id = c.id and not e.next_done and e.next_at is not null order by e.next_at limit 1) as next_step,
@@ -87,6 +88,7 @@ export function rowToClient(r: ClientRow): ClientSummary {
     phone: r.phone,
     email: r.email,
     messenger: r.messenger,
+    instagram: r.instagram,
     source: r.source,
     status: r.status,
     wish: normalizeWish(r.wish),

@@ -189,6 +189,7 @@ create table if not exists clients (
   phone text not null default '',
   email text not null default '',
   messenger text not null default '',
+  instagram text not null default '',
   source text not null default '',
   status text not null default 'new',
   wish jsonb not null default '{}'::jsonb,
@@ -287,6 +288,7 @@ create table if not exists client_matches (
 
 alter table clients add column if not exists outcome jsonb;
 alter table clients add column if not exists channel text not null default '';
+alter table clients add column if not exists instagram text not null default '';
 
 do $$
 declare t text;
