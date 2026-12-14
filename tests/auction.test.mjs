@@ -24,7 +24,7 @@ test("розпізнає VIN з пробілами і в посиланні bid.
 
 test("голий номер лота", () => {
   assert.deepEqual(parseLotQuery("46058418"), { kind: "lot", value: "46058418", auction: "Other" });
-  assert.equal(parseLotQuery("hello").kind, "unknown");
+  assert.equal(parseLotQuery("hello"), undefined);
 });
 
 test("посилання для VIN містять Carfax і AutoCheck", () => {
@@ -172,4 +172,20 @@ test("лот без дати аукціону мапиться з поточно
   assert.equal(mapped.lot.lotNumber, "999");
   assert.equal(mapped.lot.mileage, 21000);
   assert.deepEqual(salePricesFrom({ data: [raw.data] }), [7000]);
+});
+
+test("відхиляє некоректні формати пошуку лота", () => {
+  const invalidQueries = [
+    "",
+    "hello",
+    "123",
+    "WBA8Z9C50KB22000",
+    "https://www.copart.com/",
+    "https://www.iaai.com/",
+    "https://example.com",
+  ];
+
+  for (const query of invalidQueries) {
+    assert.equal(parseLotQuery(query), undefined);
+  }
 });
