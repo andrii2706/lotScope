@@ -5,13 +5,16 @@ import { can } from "@/lib/shared/roles";
 import { fail, readJson, text } from "@/lib/server/http";
 import { route } from "@/lib/server/route";
 import { findClient } from "@/lib/server/clients";
+import { carTitle, companyRequiresApproval, dropReviewLinks, notifyRequester, setReview } from "@/lib/server/review";
+import { approvedReview, isApproved, isOutcome, repairChanged } from "@/lib/shared/review";
+import type { LotInput, ReportReview } from "@/types/report";
 
 interface Ctx {
   params: Promise<{ id: string }>;
 }
 
 async function find(id: string, companyId: string) {
-  const rows = await query<{ user_id: string | null; title: string; body: { analysis?: { repairMinUsd: number; repairMaxUsd: number } } }>("select user_id, title, body from reports where id = $1 and company_id = $2", [id, companyId]);
+  const rows = await query<{ user_id: string | null; title: string; body: { analysis?: { repairMinUsd: number; repairMaxUsd: number }; overrides?: { repairMinUsd?: number; repairMaxUsd?: number }; review?: ReportReview | null; status?: string } }>("select user_id, title, body from reports where id = $1 and company_id = $2", [id, companyId]);
   return rows[0] ?? null;
 }
 
@@ -21,7 +24,7 @@ async function handlePATCH(request: Request, { params }: Ctx) {
   const { id } = await params;
   const row = await find(text(id, 40), user.companyId);
   if (!row) return fail(404, "Звіт не знайдено.");
-  const body = await readJson<{ overrides?: unknown; expert?: unknown; clientId?: unknown; actualRepair?: unknown }>(request);
+  const body = await readJson<{ overrides?: unknown; expert?: unknown; clientId?: unknown; actualRepair?: unknown; approve?: unknown }>(request);
   if (body && "actualRepair" in body) {
     if (row.user_id !== user.id && !can(user, "expert") && !can(user, "reportsAll") && user.role !== "lead") return fail(403, "Фактичну вартість може внести автор звіту, експерт або керівник.");
     const raw = body.actualRepair as { usd?: unknown; note?: unknown } | null;
@@ -75,11 +78,31 @@ async function handlePATCH(request: Request, { params }: Ctx) {
     }
   }
   if (overrides) await query("update reports set body = jsonb_set(body, '{overrides}', $2::jsonb) where id = $1", [id, JSON.stringify(overrides)]);
+  let reviewReset = false;
+  if (overrides && !expert && !can(user, "expert") && isApproved(row.body.review) && row.body.analysis && repairChanged(row.body.overrides, overrides as { repairMinUsd?: number; repairMaxUsd?: number }, row.body.analysis)) {
+    await setReview(id, null);
+    if (await companyRequiresApproval(user.companyId)) await query("update reports set share_token = null, share_views = 0, share_viewed_at = null where id = $1", [id]);
+    await audit(user, "review_cancel", row.title || id, "змінено вартість ремонту після погодження");
+    reviewReset = true;
+  }
   if (expert) {
     await query("update reports set body = jsonb_set(body, '{expert}', $2::jsonb) where id = $1", [id, JSON.stringify(expert)]);
     await audit(user, "report_review", row.title || id);
+    if (isOutcome(body?.approve) && !row.body.status) {
+      const name = typeof (expert as { expert?: unknown }).expert === "string" ? text((expert as { expert: string }).expert, 120) : "";
+      const current = (await query<{ review: ReportReview | null; lot: LotInput; market: string | null }>(
+        "select r.body->'review' as review, r.body->'lot' as lot, c.settings->>'market' as market from reports r join companies c on c.id = r.company_id where r.id = $1",
+        [id],
+      ))[0];
+      const review = approvedReview(current?.review, { by: name || user.name, byId: user.id, outcome: body.approve });
+      await setReview(id, review);
+      await dropReviewLinks(id);
+      await audit(user, "review_approve", row.title || id, body.approve === "corrected" ? "з поправками" : "");
+      if (review.requestedById && review.requestedById !== user.id) await notifyRequester(review, current?.market ?? null, id, carTitle(current?.lot, row.title));
+      return Response.json({ ok: true, review });
+    }
   }
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, reviewReset });
 }
 
 async function handleDELETE(_request: Request, { params }: Ctx) {

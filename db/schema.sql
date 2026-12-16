@@ -97,6 +97,9 @@ alter table companies add constraint companies_kind_check check (kind in ('team'
 alter table companies add column if not exists suspended boolean not null default false;
 alter table companies add column if not exists suspended_reason text not null default '';
 alter table companies add column if not exists settings jsonb not null default '{}'::jsonb;
+alter table companies add column if not exists ref_code text;
+create unique index if not exists companies_ref_code_key on companies (ref_code);
+alter table companies add column if not exists powered_by boolean not null default true;
 
 alter table users drop constraint if exists users_role_check;
 update users set role = 'admin' where role = 'owner';
@@ -287,6 +290,19 @@ create table if not exists client_matches (
 
 alter table clients add column if not exists outcome jsonb;
 alter table clients add column if not exists channel text not null default '';
+
+create table if not exists review_links (
+  token_hash text primary key,
+  report_id text not null references reports(id) on delete cascade,
+  company_id text not null references companies(id) on delete cascade,
+  email text not null,
+  name text not null default '',
+  created_by text references users(id) on delete set null,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists review_links_report on review_links(report_id);
 
 do $$
 declare t text;

@@ -64,7 +64,7 @@ export interface CompanyMember {
 }
 
 export interface CompanyDetail {
-  company: { id: string; name: string; kind: CompanyKind; created_at: string };
+  company: { id: string; name: string; kind: CompanyKind; created_at: string; ref_code: string; powered_by: boolean };
   members: CompanyMember[];
   invites: PendingInvite[];
   log: AuditEntry[];

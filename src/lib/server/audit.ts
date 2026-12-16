@@ -14,7 +14,7 @@ export async function audit(actor: AuditActor | null, action: string, target = "
       "insert into audit_log (company_id, user_id, actor, role, action, target, detail, entity, entity_id, changes) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)",
       [
         companyId === undefined ? (actor?.companyId ?? null) : companyId,
-        actor?.id ?? null,
+        actor?.id || null,
         actor?.name ?? "",
         actor?.role ?? "",
         action,

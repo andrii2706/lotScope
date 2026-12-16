@@ -5,6 +5,8 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Lightbox } from "@/components/ui/Lightbox";
 import { PartsList } from "@/components/report/PartsList";
+import { PoweredBy } from "@/components/report/PoweredBy";
+import { ApprovalBadge } from "@/components/report/ApprovalBadge";
 import { ScoreRing } from "@/components/report/ScoreRing";
 import { Fact, ListBlock, Block } from "@/components/report/ReportBlocks";
 import { VERDICT_ICON } from "@/components/report/reportStyles";
@@ -113,6 +115,7 @@ export default function SharedReportPage() {
       <main className="mx-auto max-w-[1080px] px-4 pb-16 pt-6 sm:px-6">
         <p className="text-sm text-muted">{t("Звіт про лот")} · {fmtDate(r.createdAt, { day: "numeric", month: "long", year: "numeric" })}</p>
         <h1 className="mt-1 text-2xl font-bold tracking-[-0.02em] sm:text-[28px]">{r.title}</h1>
+        {r.approval && <ApprovalBadge approval={r.approval} className="mt-3" />}
 
         {r.demo && (
           <p className="mt-4 rounded-xl border border-warn/30 bg-warn-bg px-4 py-3 text-sm text-warn">{t("Демо-звіт: опис пошкоджень — приклад, а не аналіз фото цього авто.")}</p>
@@ -303,7 +306,7 @@ export default function SharedReportPage() {
         <p className="mt-8 max-w-4xl text-xs leading-relaxed text-faint">
           {t("Оцінку пошкоджень зроблено штучним інтелектом за фото з аукціону. Вона не замінює огляд авто на майданчику та перевірку історії за VIN: приховані пошкодження на фото не видно. Суми є попередніми і можуть змінитися після торгів та фактичного ремонту.")}
         </p>
-        <p className="mt-3 text-xs text-faint">{t("Звіт підготовлено в LotScope")}</p>
+        {r.company.poweredBy && <PoweredBy refCode={r.company.refCode} pl={r.company.market === "pl"} className="mt-4" />}
       </main>
     </div>
   );

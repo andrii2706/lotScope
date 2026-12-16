@@ -14,7 +14,11 @@ export const ACTION_LABEL: Record<string, string> = L({
   report_delete: "Звіт видалено",
   report_pdf: "Сформовано PDF",
   report_review: "Експертний висновок",
-  lesson: "Урок для AI",
+  review_request: "Звіт надіслано експерту на погодження",
+  review_approve: "Оцінку погоджено експертом",
+  review_cancel: "Запит на погодження скасовано",
+  review_override: "Звіт віддано клієнту без погодження",
+  lesson: "Поправка експерта",
   invite_create: "Створено запрошення",
   invite_cancel: "Запрошення скасовано",
   invite_accept: "Запрошення прийнято",
@@ -27,6 +31,8 @@ export const ACTION_LABEL: Record<string, string> = L({
   company_suspend: "Доступ компанії призупинено",
   company_resume: "Доступ компанії відновлено",
   company_delete: "Компанію видалено",
+  company_badge: "Змінено бейдж «Зроблено в LotScope»",
+  company_ref: "Змінено код компанії в посиланнях",
   seats: "Змінено кількість місць",
   team_create: "Створено команду",
   team_rename: "Перейменовано команду",
@@ -70,7 +76,7 @@ export const AUDIT_GROUP_LABEL: Record<AuditGroup, string> = L({
 
 export function auditGroupOf(action: string): AuditGroup {
   if (action.startsWith("client_") || action === "report_client") return "clients";
-  if (action.startsWith("report_") || action.startsWith("analyze") || action === "unlock" || action === "parts_search" || action === "lesson") return "reports";
+  if (action.startsWith("report_") || action.startsWith("analyze") || action === "unlock" || action === "parts_search" || action === "lesson" || action.startsWith("review_")) return "reports";
   if (action.startsWith("invite_") || action.startsWith("user_") || action.startsWith("team_") || action === "goals") return "team";
   if (action.startsWith("login") || action.startsWith("password") || action === "logout" || action === "telegram_link") return "access";
   return "settings";

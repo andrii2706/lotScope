@@ -106,13 +106,14 @@ export function conversionPct(bought: number, created: number): number | null {
   return created ? Math.round((bought / created) * 100) : null;
 }
 
-export type Signal = "idle" | "noSaves" | "overdue" | "stale" | "drop";
+export type Signal = "idle" | "noSaves" | "overdue" | "stale" | "unapproved" | "drop";
 
 export const SIGNAL_LABEL: Record<Signal, string> = L({
   idle: "Не заходив понад 7 днів",
   noSaves: "Робить аналізи, але не зберігає звіти",
   overdue: "Є прострочені кроки з клієнтами",
   stale: "Є клієнти без контакту 7+ днів",
+  unapproved: "Звіти без погодження понад 24 год",
   drop: "Активність упала більш ніж удвічі",
 });
 
@@ -124,6 +125,7 @@ export function signalsFor(m: MemberStats, now = Date.now()): Signal[] {
   if (m.cur.analyses >= 3 && m.cur.saved === 0) out.push("noSaves");
   if (m.overdue > 0) out.push("overdue");
   if ((m.stale ?? 0) > 0) out.push("stale");
+  if ((m.unapproved ?? 0) > 0) out.push("unapproved");
   const cur = m.cur.analyses + m.cur.contacts;
   const prev = m.prev.analyses + m.prev.contacts;
   if (prev >= 4 && cur * 2 < prev) out.push("drop");

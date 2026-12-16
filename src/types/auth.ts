@@ -34,6 +34,8 @@ export interface CurrentUser {
   suspendedReason: string;
   sessionExpiresAt: string;
   market: "ua" | "pl";
+  poweredBy: boolean;
+  refCode: string;
 }
 
 export interface Me {
@@ -51,6 +53,8 @@ export interface Me {
   suspendedReason: string;
   sessionExpiresAt: string;
   market: "ua" | "pl";
+  poweredBy: boolean;
+  refCode: string;
 }
 
 export type MeState = { status: "loading" } | { status: "ready"; user: Me | null; dbConfigured: boolean; dbError?: string };

@@ -1,16 +1,18 @@
 import { currentUser } from "./auth.ts";
 import { costSettings } from "./company.ts";
 import { query } from "./db.ts";
+import { ensureRefCode } from "./refCode.ts";
 import { calculate } from "../shared/calc.ts";
 import { withLang, langOf } from "../shared/i18n.ts";
+import { approvalOf } from "../shared/review.ts";
 import type { ExpertReview, PublicReport, Report } from "@/types/report";
 
 export const TOKEN_RE = /^[A-Za-z0-9_-]{16,40}$/;
 
 export async function findShared(token: string) {
   if (!TOKEN_RE.test(token)) return null;
-  const rows = await query<{ id: string; company_id: string; body: Report; created_at: Date; photos: number }>(
-    `select r.id, r.company_id, r.body, r.created_at, (select count(*) from report_photos p where p.report_id = r.id)::int as photos
+  const rows = await query<{ id: string; company_id: string; company_name: string; ref_code: string | null; powered_by: boolean; body: Report; created_at: Date; photos: number }>(
+    `select r.id, r.company_id, c.name as company_name, c.ref_code, c.powered_by, r.body, r.created_at, (select count(*) from report_photos p where p.report_id = r.id)::int as photos
        from reports r join companies c on c.id = r.company_id
       where r.share_token = $1 and not c.suspended and r.body->>'status' is null`,
     [token],
@@ -22,6 +24,7 @@ export async function publicReport(token: string, count: boolean): Promise<Publi
   const row = await findShared(token);
   if (!row) return null;
   const settings = await costSettings(row.company_id);
+  const refCode = row.powered_by === false ? "" : (row.ref_code ?? (await ensureRefCode(row.company_id, row.company_name)));
   const body = row.body;
   const cost = withLang(langOf(settings.market), () =>
     calculate(body.lot, settings, body.overrides ?? {}, { min: body.analysis.repairMinUsd, max: body.analysis.repairMaxUsd }),
@@ -37,7 +40,7 @@ export async function publicReport(token: string, count: boolean): Promise<Publi
   const { notes: _notes, ...lot } = body.lot;
   void _notes;
   return {
-    company: { name: settings.companyName, contact: settings.companyContact, logo: settings.logoDataUrl, accent: settings.accentColor, market: settings.market },
+    company: { name: settings.companyName, contact: settings.companyContact, logo: settings.logoDataUrl, accent: settings.accentColor, market: settings.market, poweredBy: row.powered_by !== false, refCode },
     title: `${body.lot.year} ${body.lot.make} ${body.lot.model}`.trim(),
     createdAt: row.created_at.toISOString(),
     lot: { ...lot, notes: "" },
@@ -60,6 +63,7 @@ export async function publicReport(token: string, count: boolean): Promise<Publi
       historyFindings: a.historyFindings,
     },
     expert: expert ? { expert: expert.expert, verdict: expert.verdict || null, comment: expert.comment } : null,
+    approval: approvalOf(body.review),
     photos: Array.from({ length: row.photos }, (_, i) => `/api/public/report/${token}/photo/${i}`),
     demo: body.demo === true,
     cost: {

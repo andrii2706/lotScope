@@ -7,6 +7,9 @@ import { ArrowLeft, Camera, CarFront, ChevronDown, CircleCheck, Crosshair, FileS
 import { DecisionCard } from "@/components/report/DecisionCard";
 import { PartsList } from "@/components/report/PartsList";
 import { ShareReport } from "@/components/report/ShareReport";
+import { ApprovalBadge } from "@/components/report/ApprovalBadge";
+import { ReviewRequest } from "@/components/report/ReviewRequest";
+import { approvalLocked, approvalOf, canOverrideApproval, isApproved, repairChanged } from "@/lib/shared/review";
 import { ActualRepairCard } from "@/components/report/ActualRepairCard";
 import { setReportMode, useReportMode } from "@/lib/client/reportMode";
 import { repairSourceOf } from "@/lib/shared/costWhy";
@@ -20,7 +23,7 @@ import { ExpertReviewCard } from "@/components/report/ExpertReviewCard";
 import { HistoryMarket } from "@/components/report/HistoryMarket";
 import { PrintReport } from "@/components/report/PrintReport";
 import { ScoreRing } from "@/components/report/ScoreRing";
-import { Button, Notice, PageLoader } from "@/components/ui";
+import { Button, Notice, PageLoader, confirmDialog } from "@/components/ui";
 import { calculate, currencySign, money, moneyRange, usd } from "@/lib/shared/calc";
 import { useCan, useMe } from "@/lib/client/me";
 import { AIRBAG, LEVEL, LEVEL_TONE, LIKELIHOOD, TONE_BG, TONE_TEXT, VERDICT, lotTitle } from "@/lib/shared/labels";
@@ -107,6 +110,22 @@ export default function ReportPage() {
   const editing = draft !== null && canEditAmounts;
   const focusPhotos = new Set(focusPart === null ? [] : (analysis.damagedParts[focusPart]?.photos ?? []).map((n) => n - 1));
   const why = { overrides: live, repairSource: repairSourceOf(live, report.expert), marketPl: settings.market === "pl" };
+  const role = me.status === "ready" ? me.user?.role : undefined;
+  const locked = approvalLocked(settings.requireApproval, report);
+  const canOverride = canOverrideApproval(role);
+  const approval = approvalOf(report.review);
+  const canRequestReview = !forClient && report.saved !== false && !report.id.startsWith("tmp-") && role !== "expert";
+  const canCancelReview = canOverride || (me.status === "ready" && report.review?.requestedById === me.user?.id);
+  const passApproval = async () => {
+    if (!locked) return true;
+    if (!canOverride) return false;
+    return confirmDialog({
+      title: t("Оцінку ще не погоджено"),
+      message: t("У компанії ввімкнено обов'язкове погодження експертом. Віддати звіт клієнту без погодження? Це буде записано в журнал дій."),
+      confirmLabel: t("Віддати без погодження"),
+      tone: "danger",
+    });
+  };
   const showPartPhoto = (n: number, part: number) => {
     setPhoto(n - 1);
     setFocusPart(part);
@@ -124,21 +143,23 @@ export default function ReportPage() {
   const scrollToCost = () =>
     window.setTimeout(() => document.getElementById("cost-summary")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
 
-  const reportEvent = () => {
-    if (report.saved) void fetch(`/api/reports/${report.id}/event`, { method: "POST" }).catch(() => null);
+  const reportEvent = (override = false) => {
+    if (report.saved) void fetch(`/api/reports/${report.id}/event`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ override }) }).catch(() => null);
   };
-  const printReport = () => {
-    reportEvent();
+  const printReport = async () => {
+    if (!(await passApproval())) return;
+    reportEvent(locked);
     window.print();
   };
   const savePdf = async () => {
     const article = document.querySelector<HTMLElement>("article.sheet");
     if (!article || pdfBusy) return;
+    if (!(await passApproval())) return;
     setPdfBusy(true);
     setPdfError("");
     try {
       await downloadReportPdf(article, pdfFileName([lotTitle(report.lot), report.lot.lotNumber && `lot ${report.lot.lotNumber}`]));
-      reportEvent();
+      reportEvent(locked);
     } catch (error) {
       console.error("[LotScope] pdf", error);
       setPdfError(t("Не вдалося створити файл. Скористайтесь кнопкою «Друкувати» і виберіть «Зберегти як PDF»."));
@@ -158,7 +179,10 @@ export default function ReportPage() {
   };
   const saveEditing = () => {
     if (invalidRepairRange) return;
-    if (draft && dirty) updateReport(report.id, { overrides: draft });
+    if (draft && dirty) {
+      const reset = !canExpert && isApproved(report.review) && repairChanged(report.overrides, draft, analysis);
+      updateReport(report.id, reset ? { overrides: draft, review: null, ...(settings.requireApproval ? { share: null } : {}) } : { overrides: draft });
+    }
     setDraft(null);
     setSavedNote(Boolean(draft && dirty));
     scrollToCost();
@@ -248,6 +272,7 @@ export default function ReportPage() {
               ))}
               {!Number.isNaN(created.getTime()) && <span>{created.toLocaleDateString(localeOf())}</span>}
             </div>
+            {approval && <ApprovalBadge approval={approval} className="mt-3" />}
             {canClients && report.saved !== false && <ReportClient report={report} />}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -268,7 +293,8 @@ export default function ReportPage() {
                 </button>
               ))}
             </div>
-            {canPdf && report.saved !== false && <ShareReport report={report} />}
+            {canRequestReview && <ReviewRequest report={report} canCancel={canCancelReview} canExternal={canOverride} />}
+            {canPdf && report.saved !== false && <ShareReport report={report} locked={locked} canOverride={canOverride} />}
             {canEditAmounts && (
               <Button
                 variant="secondary"
@@ -281,10 +307,10 @@ export default function ReportPage() {
             )}
             {canPdf && (
               <>
-                <Button variant="secondary" onClick={printReport}>
+                <Button variant="secondary" onClick={() => void printReport()} disabled={locked && !canOverride} title={locked && !canOverride ? t("Доступно після погодження експертом") : undefined}>
                   <Printer className="size-4" /> {t("Друкувати")}
                 </Button>
-                <Button onClick={() => void savePdf()} disabled={pdfBusy}>
+                <Button onClick={() => void savePdf()} disabled={pdfBusy || (locked && !canOverride)} title={locked && !canOverride ? t("Доступно після погодження експертом") : undefined}>
                   {pdfBusy ? <span aria-hidden className="loading loading-ring loading-sm" /> : <Download className="size-4" />}
                   {pdfBusy ? t("Готую PDF…") : t("Завантажити PDF")}
                 </Button>
@@ -293,6 +319,18 @@ export default function ReportPage() {
           </div>
           {pdfError && <p role="alert" className="w-full text-sm text-bad">{pdfError}</p>}
         </header>
+
+        {locked && !forClient && canPdf && (
+          <div className="mb-5">
+            <Notice tone="warn" title={t("Оцінку ще не погоджено експертом")}>
+              {canOverride
+                ? t("У компанії ввімкнено обов'язкове погодження. Ви можете віддати звіт клієнту й без нього, але це буде записано в журнал дій.")
+                : report.review?.status === "requested"
+                  ? t("PDF, друк і посилання для клієнта стануть доступні, щойно експерт погодить оцінку.")
+                  : t("PDF, друк і посилання для клієнта стануть доступні після погодження. Натисніть «Надіслати експерту».")}
+            </Notice>
+          </div>
+        )}
 
         {report.saved === false && (
           <div className="mb-5">
@@ -725,6 +763,8 @@ export default function ReportPage() {
         description={description}
         client={forClient}
         why={why}
+        locked={locked && !canOverride}
+        poweredBy={me.status === "ready" && me.user?.poweredBy !== false ? (me.user?.refCode ?? "") : null}
       />
     </>
   );

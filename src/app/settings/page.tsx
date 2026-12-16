@@ -1,7 +1,7 @@
 "use client";
 
 import { confirmDialog, Button, Card, Field, NumberInput, PageHeader, Segmented, PageLoader } from "@/components/ui";
-import { CircleCheck, Globe, Landmark, MessageSquareText, Palette, RotateCcw, Target, Truck, Upload, Wrench } from "lucide-react";
+import { CircleCheck, Globe, Landmark, MessageSquareText, Palette, RotateCcw, ShieldCheck, Target, Truck, Upload, Wrench } from "lucide-react";
 import { TemplatesEditor } from "@/components/settings/TemplatesEditor";
 import { useRef, useState, type CSSProperties } from "react";
 import { ACCENTS, REGION_ROWS, SETTINGS_SECTIONS } from "@/config/settings";
@@ -382,6 +382,23 @@ export default function SettingsPage() {
             </p>
           </Card>
           )}
+
+          <Card id="approval" icon={<ShieldCheck className="size-5" />} title={t("Погодження експертом")} hint={t("Експерт СТО перевіряє оцінку пошкоджень і ремонту, перш ніж її побачить клієнт. Погоджена оцінка має позначку «Оцінку погодив експерт СТО» у звіті, PDF і на сторінці для клієнта.")}>
+            <label className="flex items-start gap-3 rounded-xl border border-line2 p-3.5">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4.5 accent-[var(--accent)]"
+                checked={settings.requireApproval}
+                onChange={(e) => set("requireApproval", e.target.checked)}
+              />
+              <span className="text-sm">
+                <span className="block font-bold">{t("Обов'язкове погодження перед відправкою клієнту")}</span>
+                <span className="block text-xs text-muted">
+                  {t("Без погодження менеджер не зможе завантажити PDF, надрукувати звіт чи створити посилання для клієнта. Адміністратор і керівник команди можуть віддати звіт без погодження, і це записується в журнал дій.")}
+                </span>
+              </span>
+            </label>
+          </Card>
 
           <Card id="templates" icon={<MessageSquareText className="size-5" />} title={t("Шаблони повідомлень")} hint={t("Готові тексти для клієнтів: менеджер обирає шаблон у картці клієнта, копіює або відкриває месенджер.")}>
             <TemplatesEditor saved={settings.messageTemplates} onSave={(list) => saveSettings({ ...settings, messageTemplates: list })} />

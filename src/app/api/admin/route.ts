@@ -57,7 +57,7 @@ async function handlePOST(request: Request) {
       if ((await query("select 1 from users where email = $1", [email])).length) return fail(409, "Людина з такою поштою вже має доступ до LotScope.");
       const id = newId();
       const market = body.market === "pl" ? "pl" : "ua";
-      await query("insert into companies (id, name, kind, settings) values ($1, $2, 'team', $3::jsonb)", [id, name, JSON.stringify(market === "pl" ? PL_DEFAULTS : { market })]);
+      await query("insert into companies (id, name, kind, settings) values ($1, $2, 'team', $3::jsonb)", [id, name, JSON.stringify({ ...(market === "pl" ? PL_DEFAULTS : { market }), requireApproval: true })]);
       const sent = await inviteByEmail({ request, companyId: id, role: "admin", createdBy: admin.id, inviterName: admin.name, email });
       await audit(admin, "company_create", name, "", id);
       if ("error" in sent) return fail(sent.status, sent.error);

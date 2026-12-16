@@ -18,6 +18,9 @@ import {
   lotTitle,
 } from "@/lib/shared/labels";
 import { PhotoCheck } from "./PhotoCheck";
+import { PoweredBy } from "./PoweredBy";
+import { ApprovalBadge } from "./ApprovalBadge";
+import { approvalOf } from "@/lib/shared/review";
 import type { CostResult } from "@/types/pricing";
 import type { Report, Settings } from "@/types/report";
 import { t, localeOf, fmtNum } from "@/lib/shared/i18n";
@@ -30,6 +33,8 @@ export function PrintReport({
   description,
   client,
   why,
+  poweredBy,
+  locked,
 }: {
   report: Report;
   settings: Settings;
@@ -38,6 +43,8 @@ export function PrintReport({
   description: string[];
   client?: boolean;
   why?: WhyContext;
+  poweredBy?: string | null;
+  locked?: boolean;
 }) {
   const { lot, analysis } = report;
   const verdict = VERDICT[analysis.verdict] ?? VERDICT.caution;
@@ -45,6 +52,16 @@ export function PrintReport({
   const hasMarket = cost.marketPriceUsd > 0;
   const scenarioMax = Math.max(1, ...analysis.scenarios.map((s) => s.repairMaxUsd));
   const photos = report.photos.slice(0, 4);
+
+  if (locked) {
+    return (
+      <article className="print-only sheet text-ink">
+        <p className="mt-10 rounded-xl border border-line px-5 py-4 text-base">
+          <b>{t("Оцінку ще не погоджено експертом")}</b>. {t("Звіт можна надрукувати після погодження.")}
+        </p>
+      </article>
+    );
+  }
 
   return (
     <article className="print-only sheet text-ink">
@@ -73,6 +90,8 @@ export function PrintReport({
           <b className="text-warn">{t("Демо-звіт: це не аналіз ваших фото.")}</b> {t("Опис пошкоджень і вилка ремонту — заздалегідь підготовлений приклад. Розрахунок розмитнення та ціни під ключ зроблено за введеними даними лота.")}
         </p>
       )}
+
+      <ApprovalBadge approval={approvalOf(report.review)} className="mt-4" />
 
       <DecisionCard report={report} cost={cost} client={client} print />
 
@@ -289,6 +308,11 @@ export function PrintReport({
       <footer className="avoid-break mt-5 rounded-xl bg-panel2 px-4 py-3 text-xs leading-relaxed text-muted">
         {t("Оцінку пошкоджень зроблено штучним інтелектом за фото з аукціону. Вона не замінює огляд авто на майданчику та перевірку історії за VIN: приховані пошкодження на фото не видно. Суми є попередніми і можуть змінитися після торгів та фактичного ремонту.")}
       </footer>
+      {poweredBy !== null && poweredBy !== undefined && (
+        <div className="avoid-break mt-3 flex justify-center">
+          <PoweredBy refCode={poweredBy} pl={settings.market === "pl"} />
+        </div>
+      )}
     </article>
   );
 }

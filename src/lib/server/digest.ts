@@ -4,6 +4,7 @@ import { sendPush } from "./push.ts";
 import { dueItems, endOfDayIn, tzOf, unseenMatches } from "./reminders.ts";
 import { escapeHtml, sendMessage } from "./telegram.ts";
 import { normalizePrefs } from "../shared/prefs.ts";
+import { REVIEW_STALE_HOURS } from "../shared/review.ts";
 import { fmtTime, langOf, t, withLang } from "../shared/i18n.ts";
 
 const appUrl = () => (process.env.APP_URL || "").replace(/\/+$/, "");
@@ -38,23 +39,69 @@ export async function morningDigest(): Promise<{ users: number; sent: number }> 
     const tz = tzOf(u.market);
     const items = await dueItems(u.id, endOfDayIn(tz), 20);
     const matches = await unseenMatches(u.id);
-    if (!items.length && !matches) continue;
+    const unapproved = await staleReviews(u.id);
+    if (!items.length && !matches && !unapproved) continue;
     const lang = langOf(u.market);
     await withLang(lang, async () => {
       const now = Date.now();
       const lines = items.map((i) => `${Date.parse(i.nextAt) < now ? t("прострочено") : fmtTime(i.nextAt, { hour: "2-digit", minute: "2-digit", timeZone: tz })} · ${i.clientName}: ${i.nextStep || t("наступний крок")}`);
       if (matches) lines.push(t("Нових лотів під запити клієнтів: {v0}", { v0: matches }));
-      const title = items.length ? t("Кроків по клієнтах на сьогодні: {v0}", { v0: items.length }) : t("Нові лоти під запити клієнтів");
-      const link = `${appUrl()}/clients`;
+      if (unapproved) lines.push(t("Звітів без погодження понад 24 год: {v0}", { v0: unapproved }));
+      const title = items.length ? t("Кроків по клієнтах на сьогодні: {v0}", { v0: items.length }) : matches ? t("Нові лоти під запити клієнтів") : t("Звіти чекають погодження експерта");
+      const toClients = Boolean(items.length || matches);
+      const link = `${appUrl()}${toClients ? "/clients" : "/history"}`;
       const jobs: Promise<unknown>[] = [];
-      if (mailConfigured() && u.email) jobs.push(sendMail({ to: u.email, ...listEmail({ lang, subject: `LotScope: ${title}`, intro: t("Доброго ранку, {v0}! Ось що заплановано на сьогодні.", { v0: u.name }), items: lines, button: t("Відкрити клієнтів"), link }) }));
+      if (mailConfigured() && u.email) jobs.push(sendMail({ to: u.email, ...listEmail({ lang, subject: `LotScope: ${title}`, intro: toClients ? t("Доброго ранку, {v0}! Ось що заплановано на сьогодні.", { v0: u.name }) : t("Доброго ранку, {v0}! Ці звіти досі чекають погодження експерта.", { v0: u.name }), items: lines, button: toClients ? t("Відкрити клієнтів") : t("Відкрити звіти"), link }) }));
       if (prefs.notify.telegram && u.telegram_id) jobs.push(sendMessage(u.telegram_id, `<b>${escapeHtml(title)}</b>\n${lines.map((l) => `• ${escapeHtml(l)}`).join("\n")}`));
-      if (prefs.notify.push) jobs.push(sendPush(u.id, { title, body: lines.slice(0, 3).join("\n"), url: "/clients" }));
+      if (prefs.notify.push) jobs.push(sendPush(u.id, { title, body: lines.slice(0, 3).join("\n"), url: toClients ? "/clients" : "/history" }));
       await Promise.allSettled(jobs);
     });
     sent += 1;
   }
-  return { users: users.length, sent };
+  const experts = await expertDigest();
+  return { users: users.length + experts.users, sent: sent + experts.sent };
+}
+
+async function staleReviews(userId: string): Promise<number> {
+  const rows = await query<{ n: number }>(
+    `select count(*)::int as n from reports
+      where body->'review'->>'requestedById' = $1 and body->'review'->>'status' = 'requested'
+        and (body->'review'->>'requestedAt')::timestamptz < now() - make_interval(hours => $2)`,
+    [userId, REVIEW_STALE_HOURS],
+  );
+  return rows[0]?.n ?? 0;
+}
+
+async function expertDigest(): Promise<{ users: number; sent: number }> {
+  let sent = 0;
+  const experts = await recipients(["expert"]);
+  for (const u of experts) {
+    const prefs = normalizePrefs(u.prefs);
+    if (!prefs.notify.digest) continue;
+    const waiting = await query<{ title: string; requested_by: string; hours: number }>(
+      `select r.title, coalesce(r.body->'review'->>'requestedBy', '') as requested_by,
+              floor(extract(epoch from now() - (r.body->'review'->>'requestedAt')::timestamptz) / 3600)::int as hours
+         from reports r
+        where r.company_id = $1 and r.body->'review'->>'status' = 'requested' and r.body->'review'->'external' = 'null'::jsonb
+        order by r.body->'review'->>'requestedAt' limit 20`,
+      [u.company_id],
+    );
+    if (!waiting.length) continue;
+    const total = (await query<{ n: number }>("select count(*)::int as n from reports where company_id = $1 and body->'review'->>'status' = 'requested' and body->'review'->'external' = 'null'::jsonb", [u.company_id]))[0]?.n ?? waiting.length;
+    const lang = langOf(u.market);
+    await withLang(lang, async () => {
+      const lines = waiting.map((w) => t("{v0} · надіслав {v1} · чекає {v2} год{v3}", { v0: w.title, v1: w.requested_by, v2: w.hours, v3: w.hours >= REVIEW_STALE_HOURS ? t(" · понад 24 год") : "" }));
+      const title = t("Звітів чекають погодження: {v0}", { v0: total });
+      const link = `${appUrl()}/expert`;
+      const jobs: Promise<unknown>[] = [];
+      if (mailConfigured() && u.email) jobs.push(sendMail({ to: u.email, ...listEmail({ lang, subject: `LotScope: ${title}`, intro: t("Доброго ранку, {v0}! Ці звіти чекають вашого погодження.", { v0: u.name }), items: lines, button: t("Відкрити чергу"), link }) }));
+      if (prefs.notify.telegram && u.telegram_id) jobs.push(sendMessage(u.telegram_id, `<b>${escapeHtml(title)}</b>\n${lines.map((l) => `• ${escapeHtml(l)}`).join("\n")}`));
+      if (prefs.notify.push) jobs.push(sendPush(u.id, { title, body: lines.slice(0, 3).join("\n"), url: "/expert" }));
+      await Promise.allSettled(jobs);
+    });
+    sent += 1;
+  }
+  return { users: experts.length, sent };
 }
 
 interface WeekRow {
