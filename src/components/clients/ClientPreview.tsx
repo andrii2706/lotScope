@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, FileText, Mail, MessageSquareText, MessageCircle, MessageSquarePlus, Phone, Search, Send } from "lucide-react";
+import { ArrowRight, Camera, Check, FileText, Mail, MessageSquareText, MessageCircle, MessageSquarePlus, Phone, Search, Send } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast, Loader } from "@/components/ui";
@@ -20,7 +20,7 @@ import { stamp } from "@/lib/shared/labels";
 import { LOST_REASON_LABEL } from "@/lib/shared/outcome";
 import type { ClientDetail, ClientStatus } from "@/types/clients";
 
-const LINK_ICON = { phone: Phone, telegram: Send, viber: MessageCircle, whatsapp: MessageCircle, email: Mail };
+const LINK_ICON = { phone: Phone, telegram: Send, viber: MessageCircle, whatsapp: MessageCircle, email: Mail, instagram: Camera };
 const STEPS: ClientStatus[] = CLIENT_STATUSES.filter((s) => s !== "lost");
 
 export function ClientPreview({ clientId, version, onMove, onChanged }: { clientId: string; version: string; onMove: (id: string, next: ClientStatus) => void; onChanged: () => void }) {
@@ -94,7 +94,7 @@ export function ClientPreview({ clientId, version, onMove, onChanged }: { client
           {c.channel && <span className="badge badge-ghost badge-sm font-medium">{t("зручно: {v0}", { v0: CHANNEL_LABEL[c.channel] })}</span>}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          {links.slice(0, 2).map((l, i) => {
+          {links.map((l, i) => {
             const Icon = LINK_ICON[l.kind];
             return (
               <a

@@ -2,7 +2,7 @@ import type { FuelType, LotInput } from "@/types/report";
 import type { OutboundLink } from "@/types/ui";
 
 export interface LotQuery {
-  kind: "vin" | "lot" | "unknown";
+  kind: "vin" | "lot";
   value: string;
   auction: AuctionName;
 }
@@ -182,6 +182,17 @@ export interface LotFacets {
   acv: boolean;
   listed: boolean;
   fresh: number;
+}
+
+export interface ProviderSearchPage {
+  lots: ActiveLot[];
+  pagination: {
+    page: number;
+    totalPages: number;
+    total: number;
+  };
+  received: number;
+  sampleKeys: string;
 }
 
 export interface SearchResponse {

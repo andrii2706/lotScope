@@ -16,6 +16,7 @@ export const auctionConfigured = () => Boolean(apiKey());
 export async function callProvider(
   path: string,
   params: Record<string, string | number | string[]>,
+  timeoutMs = API_TIMEOUT,
 ): Promise<unknown> {
   const url = new URL(`${BASE}${path}`);
   const form = new URLSearchParams();
@@ -27,7 +28,7 @@ export async function callProvider(
     method: "POST",
     headers: { authorization: `Bearer ${apiKey()}`, accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
     body: form,
-    signal: AbortSignal.timeout(API_TIMEOUT),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: "no-store",
   });
   if (res.status === 401 || res.status === 403) {

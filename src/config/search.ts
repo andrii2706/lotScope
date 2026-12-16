@@ -8,6 +8,10 @@ export const DEFAULT_SEARCH_FILTERS: SearchFilters = { ...NO_FILTERS, excludeFlo
 export const SEARCH_VIEW_KEY = "lotscope.searchView";
 export const SEARCH_UNIT_KEY = "lotscope.searchUnit";
 export const FACET_PREVIEW = 5;
+export const PER_PAGE = 50;
+export const MAX_RESULTS = 60;
+export const MAX_PAGE_REQUESTS = 5;
+export const SEARCH_TIMEOUT_MS = 35_000;
 
 export const SORT_LABEL: Record<LotSort, string> = L({
   date: "Спершу найближчі торги",

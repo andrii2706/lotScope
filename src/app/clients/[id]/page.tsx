@@ -4,7 +4,7 @@ import { openClientForm } from "@/lib/client/clientForm";
 import { useCrumbTitle } from "@/lib/client/crumb";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Check, Columns3, ExternalLink, FileText, Mail, MessageCircle, Pencil, Phone, Plus, Search, Send, Trash2, Unlink } from "lucide-react";
+import { Camera, ArrowLeft, Check, Columns3, ExternalLink, FileText, Mail, MessageCircle, Pencil, Phone, Plus, Search, Send, Trash2, Unlink } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Notice, PageHeader, Select, confirmDialog, PageLoader } from "@/components/ui";
 import { EventComposer } from "@/components/clients/EventComposer";
@@ -29,7 +29,7 @@ import { fmtDate, fmtInt, t } from "@/lib/shared/i18n";
 import { formatDate, lotTitle } from "@/lib/shared/labels";
 import type { ClientDetail, ClientEvent, ClientInput, ClientStatus } from "@/types/clients";
 
-const LINK_ICON = { phone: Phone, telegram: Send, viber: MessageCircle, whatsapp: MessageCircle, email: Mail };
+const LINK_ICON = { phone: Phone, telegram: Send, viber: MessageCircle, whatsapp: MessageCircle, email: Mail, instagram: Camera };
 
 export default function ClientPage() {
   const { id } = useParams<{ id: string }>();

@@ -48,7 +48,7 @@ async function handlePOST(request: Request) {
   }
   const input = typeof body.query === "string" ? body.query.slice(0, 500) : "";
   const query = parseLotQuery(input);
-  if (query.kind === "unknown") {
+  if (!query) {
     return fail(400, "Вставте посилання на лот Copart чи IAAI, номер лота або VIN з 17 символів.");
   }
 

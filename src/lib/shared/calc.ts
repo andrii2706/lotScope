@@ -8,7 +8,7 @@ import type { CostOverrides, LotInput, Settings } from "@/types/report";
 
 const round = (n: number) => Math.round(n);
 const num = (v: unknown, fallback = 0) =>
-  typeof v === "number" && Number.isFinite(v) ? v : fallback;
+  Math.max(0, typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
 export function ageCoefficient(year: number, now = new Date()): number {
   const raw = now.getFullYear() - year - 1;
@@ -40,7 +40,7 @@ const GRID_AUCTIONS: LotInput["auction"][] = ["Copart", "IAAI", "Other"];
 export function estimateAuctionFee(bidUsd: number, s: Settings, auction: LotInput["auction"] = "Copart"): number {
   if (bidUsd <= 0) return 0;
   if (s.auctionFeeMode === "table" && GRID_AUCTIONS.includes(auction)) return tableAuctionFee(bidUsd, auction).total;
-  return round((bidUsd * s.auctionFeePct) / 100 + s.auctionFeeFixedUsd);
+  return num(round((bidUsd * s.auctionFeePct) / 100 + s.auctionFeeFixedUsd));
 }
 
 function auctionFeeHint(bidUsd: number, s: Settings, auction: LotInput["auction"]): string {
@@ -87,7 +87,7 @@ export function dutyFree(lot: LotInput): boolean {
 }
 
 function resolve(lot: LotInput, s: Settings, o: CostOverrides, bidOverride?: number): Resolved {
-  const bid = bidOverride ?? num(o.bidUsd, lot.bidUsd);
+  const bid = num(bidOverride, num(o.bidUsd, lot.bidUsd));
   const rates = regionalRates(regionOf(lot.auction), s);
   return {
     bid,

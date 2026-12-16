@@ -6,7 +6,7 @@ import { fail, readJson, text } from "@/lib/server/http";
 import { route } from "@/lib/server/route";
 import { canAssign, findClient, ownerAllowed, ownerOptions, rowToEvent, type EventRow } from "@/lib/server/clients";
 import { reportScope, reportScopeParams, reportScopeSql } from "@/lib/server/scope";
-import { STATUS_LABEL, cleanText, isChannel, isClientStatus, normalizeWish } from "@/lib/shared/clients";
+import { STATUS_LABEL, cleanText, isChannel, isClientStatus, normalizeInstagram, normalizeWish } from "@/lib/shared/clients";
 import { normalizeSource } from "@/lib/shared/sources";
 import { withLang } from "@/lib/shared/i18n";
 import { LOST_REASON_LABEL, normalizeOutcome, outcomeKindFor } from "@/lib/shared/outcome";
@@ -64,6 +64,13 @@ async function handlePATCH(request: Request, { params }: Ctx) {
   if ("phone" in body) put("phone", cleanText(body.phone, 40));
   if ("email" in body) put("email", cleanText(body.email, 120));
   if ("messenger" in body) put("messenger", cleanText(body.messenger, 80));
+  if ("instagram" in body) {
+    const instagram = normalizeInstagram(body.instagram);
+    if (typeof body.instagram !== "string" || (body.instagram.trim() && !instagram)) {
+      return fail(400, "Вкажіть коректний Instagram username або посилання на профіль.");
+    }
+    put("instagram", instagram);
+  }
   if ("source" in body) put("source", normalizeSource(body.source));
   if ("channel" in body) put("channel", isChannel(body.channel) ? body.channel : "");
   if ("note" in body) put("note", cleanText(body.note, 2000));

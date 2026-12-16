@@ -91,6 +91,16 @@ export function ClientFields({
           <Field label="Email">
             <input className="input w-full" type="email" value={value.email} onChange={(e) => set("email", e.target.value)} placeholder="client@gmail.com" />
           </Field>
+          <Field label="Instagram" hint={t("@нікнейм або посилання на профіль Instagram")}>
+            <input
+              className="input w-full"
+              value={value.instagram}
+              onChange={(e) => set("instagram", e.target.value)}
+              placeholder="@username"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+          </Field>
           {canAssign && owners.length > 1 && (
             <label className="block">
               <span className="mb-1.5 block text-[13px] font-medium text-ink">{t("Відповідальний менеджер")}</span>
@@ -104,6 +114,11 @@ export function ClientFields({
         <div>
           <legend className="mb-2 text-[13px] font-medium">{t("Звідки прийшов")}</legend>
           <SourcePicker value={value.source} onChange={(v) => set("source", v)} />
+          {sourceKey(value.source) === "instagram" && !value.instagram.trim() && (
+            <p className="mt-2 text-xs text-muted">
+              {t("Додайте Instagram клієнта, щоб швидко відкривати його профіль та Direct.")}
+            </p>
+          )}
         </div>
         <div>
           <p className="mb-2 text-[13px] font-medium">{t("Як зручніше зв'язуватися")}</p>
