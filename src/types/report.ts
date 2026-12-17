@@ -1,4 +1,5 @@
 import type { AuctionName, Comparables } from "@/types/auction";
+import type { FullCost } from "@/types/guest";
 import type { PartsSearch } from "@/types/pricing";
 import type { VinHistory } from "@/types/vin";
 
@@ -373,4 +374,5 @@ export interface PublicReport {
     savingsUsd: number;
     savingsPct: number;
   };
+  full?: FullCost;
 }

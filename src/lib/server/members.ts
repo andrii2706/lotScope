@@ -1,3 +1,4 @@
+import { seatCheck } from "./billing.ts";
 import { newToken, normalizeEmail, sha256 } from "./auth.ts";
 import { appUrl } from "./http.ts";
 import { inviteEmail, sendMail } from "./mail.ts";
@@ -36,6 +37,8 @@ export async function inviteByEmail(opts: {
   if (!email) return { error: "Вкажіть коректну пошту людини, якій надсилаєте запрошення.", status: 400 };
   const taken = await query("select 1 from users where email = $1", [email]);
   if (taken.length) return { error: "Людина з такою поштою вже має доступ до LotScope.", status: 409 };
+  const full = await seatCheck(opts.companyId, opts.role, email);
+  if (full) return { error: full, status: 409 };
   const row = (await query<{ name: string; market: string | null }>("select name, settings->>'market' as market from companies where id = $1", [opts.companyId]))[0];
   const company = row?.name ?? "LotScope";
   const lang = langOf(row?.market);

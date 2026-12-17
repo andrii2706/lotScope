@@ -140,6 +140,16 @@
 6. Перевірка: запросіть себе на тестову пошту в `/team` і натисніть «Забули пароль?» на сторінці входу. Обидва листи мають прийти у «Вхідні», не в «Спам».
 7. Поки Resend не налаштований, запрошення все одно створюються: після надсилання застосунок покаже попередження і посилання, яке треба скопіювати й передати людині самостійно.
 
+### Крок 9а. Оплати (за потреби)
+
+Ціни тарифів, пакетів і повного гостьового звіту задає суперадмін у `/admin` → «Ціни». Нові компанії й наявні компанії працюють за «Договором» (без обмежень), доки суперадмін не змінить це на сторінці компанії.
+
+1. WayForPay (картки, гривня): кабінет → Налаштування магазину. Додайте у Vercel `WAYFORPAY_MERCHANT`, `WAYFORPAY_SECRET`, `WAYFORPAY_DOMAIN` (домен магазину, як у кабінеті).
+2. LiqPay (картки, гривня): кабінет → API. Додайте `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY`.
+3. Stripe (долар для України, злотий для Польщі): Developers → API keys → Secret key у `STRIPE_SECRET_KEY`; Developers → Webhooks → Add endpoint `https://ваш-домен/api/billing/hook/stripe`, події `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`; Signing secret у `STRIPE_WEBHOOK_SECRET`.
+4. Рахунок для безготівкової оплати не потребує ключів: впишіть реквізити в «Ціни» → «Реквізити для рахунків». Отримані гроші суперадмін позначає в «Рахунки» → «Оплачено».
+5. Redeploy і перевірте кожен спосіб у тестовому режимі провайдера на одній тестовій компанії. Інтеграції перевірені лише за документацією провайдерів, без справжніх ключів.
+
 ### Крок 10. Фінальна перевірка
 
 Пройдіть розділ 6 цього документа. Потім створіть тестову компанію в `/admin`, відкрийте запрошення в режимі інкогніто, увійдіть як менеджер і зробіть один аналіз.
@@ -179,6 +189,14 @@
 | `MAIL_FROM` | `LotScope <noreply@send.ваш-домен>` |
 | `MAIL_REPLY_TO` | `support@ваш-домен`: спільна скринька, не особиста |
 
+### Оплати
+
+| Змінна | Значення |
+|---|---|
+| `WAYFORPAY_MERCHANT`, `WAYFORPAY_SECRET`, `WAYFORPAY_DOMAIN` | кабінет WayForPay |
+| `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY` | кабінет LiqPay → API |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Stripe → Developers |
+
 ### Захист бази
 
 | Змінна | Значення |
@@ -187,7 +205,7 @@
 
 ### Не задавайте на продакшні
 
-Змінні `AUCTION_API_URL`, `AUTORIA_API_URL`, `VINAUDIT_API_URL`, `RESEND_API_URL`, `NBU_API_URL`, `GOOGLE_AUTH_URL`, `GOOGLE_TOKEN_URL`, `GOOGLE_USERINFO_URL` потрібні лише для тестів з підробленими серверами. У коді вже прописані правильні адреси:
+Змінні `AUCTION_API_URL`, `AUTORIA_API_URL`, `VINAUDIT_API_URL`, `RESEND_API_URL`, `NBU_API_URL`, `GOOGLE_AUTH_URL`, `GOOGLE_TOKEN_URL`, `GOOGLE_USERINFO_URL`, `WAYFORPAY_API_URL`, `LIQPAY_CHECKOUT_URL`, `STRIPE_API_URL`, `TELEGRAM_API_URL` потрібні лише для тестів з підробленими серверами. У коді вже прописані правильні адреси:
 
 | Сервіс | Адреса в коді |
 |---|---|
@@ -206,6 +224,8 @@
 | Google Cloud → OAuth consent screen | назва LotScope, support email `support@ваш-домен`, домен у Authorized domains |
 | Vercel → Settings → Domains | `ваш-домен` і `www.ваш-домен` (www перенаправити на основний) |
 | Resend → Domains | `send.ваш-домен` |
+| Stripe → Developers → Webhooks | `https://ваш-домен/api/billing/hook/stripe` |
+| WayForPay і LiqPay | нічого: адресу сповіщень (`/api/billing/hook/wayforpay`, `/api/billing/hook/liqpay`) застосунок передає з кожним платежем |
 
 Після зміни домену оновіть `APP_URL` у Vercel і redirect URI в Google, інакше вхід через Google і посилання в листах вестимуть на стару адресу.
 

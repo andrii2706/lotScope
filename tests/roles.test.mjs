@@ -33,7 +33,9 @@ test("маршрути та домашні сторінки", () => {
   assert.equal(routePermission("/"), "analyze");
   assert.equal(routePermission("/report/abc"), "reports");
   assert.equal(routePermission("/admin/company/1"), "console");
-  assert.equal(routePermission("/billing"), null);
+  assert.equal(routePermission("/billing"), "billing");
+  assert.equal(routePermission("/billing/invoice/ls1"), "reports");
+  assert.equal(routePermission("/g/abc"), null);
   assert.equal(homeFor("superadmin"), "/admin");
   assert.equal(homeFor("admin"), "/activity");
   assert.equal(homeFor("expert"), "/expert");

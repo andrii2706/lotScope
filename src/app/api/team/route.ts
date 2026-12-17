@@ -1,4 +1,5 @@
 import { audit } from "@/lib/server/audit";
+import { seatCheck } from "@/lib/server/billing";
 import { newId, requireUser } from "@/lib/server/auth";
 import { query } from "@/lib/server/db";
 import { activateUser, cancelInvites, changeRole, deactivateUser, findTarget, inviteByEmail, removeUser, setTeam } from "@/lib/server/members";
@@ -114,6 +115,11 @@ async function handlePATCH(request: Request) {
   if (label instanceof Response) return label;
 
   if (typeof body?.active === "boolean") {
+    if (body.active) {
+      const target = (await query<{ role: string; active: boolean }>("select role, active from users where id = $1 and company_id = $2", [id, user.companyId]))[0];
+      const full = target && !target.active ? await seatCheck(user.companyId, target.role) : null;
+      if (full) return fail(409, full);
+    }
     if (body.active) await activateUser(user.companyId, id);
     else await deactivateUser(user.companyId, id);
     await audit(user, "user_active", label, body.active ? "увімкнено" : "вимкнено");
@@ -132,6 +138,9 @@ async function handlePATCH(request: Request) {
 
   const role = INVITABLE_BY_ADMIN.find((r) => r === body?.role);
   if (!role) return fail(400, "Оберіть роль.");
+  const current = (await query<{ role: string; active: boolean }>("select role, active from users where id = $1 and company_id = $2", [id, user.companyId]))[0];
+  const full = current?.active && current.role !== role ? await seatCheck(user.companyId, role) : null;
+  if (full) return fail(409, full);
   await changeRole(user.companyId, id, role);
   await audit(user, "user_role", label, role);
   return Response.json({ ok: true });

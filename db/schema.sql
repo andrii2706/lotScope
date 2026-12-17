@@ -93,7 +93,7 @@ create index if not exists lot_unlocks_keys on lot_unlocks using gin(keys);
 
 alter table companies add column if not exists kind text not null default 'team';
 alter table companies drop constraint if exists companies_kind_check;
-alter table companies add constraint companies_kind_check check (kind in ('team', 'personal'));
+alter table companies add constraint companies_kind_check check (kind in ('team', 'personal', 'guest'));
 alter table companies add column if not exists suspended boolean not null default false;
 alter table companies add column if not exists suspended_reason text not null default '';
 alter table companies add column if not exists settings jsonb not null default '{}'::jsonb;
@@ -342,6 +342,102 @@ create table if not exists portal_telegram_links (
   client_id text not null references clients(id) on delete cascade,
   expires_at timestamptz not null
 );
+
+create table if not exists app_settings (
+  key text primary key,
+  value jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table companies add column if not exists subscription jsonb not null default '{"mode":"contract"}'::jsonb;
+
+create sequence if not exists billing_invoice_seq;
+
+create table if not exists billing_orders (
+  id text primary key,
+  company_id text references companies(id) on delete set null,
+  user_id text references users(id) on delete set null,
+  kind text not null check (kind in ('plan', 'pack', 'guest')),
+  item jsonb not null default '{}'::jsonb,
+  title text not null default '',
+  amount numeric(12, 2) not null,
+  currency text not null,
+  provider text not null check (provider in ('wayforpay', 'liqpay', 'stripe', 'invoice')),
+  status text not null default 'pending' check (status in ('pending', 'paid', 'failed', 'cancelled')),
+  number text unique,
+  buyer jsonb not null default '{}'::jsonb,
+  provider_ref text not null default '',
+  error text not null default '',
+  created_at timestamptz not null default now(),
+  paid_at timestamptz,
+  paid_by text not null default ''
+);
+create index if not exists billing_orders_company on billing_orders(company_id, created_at desc);
+create index if not exists billing_orders_status on billing_orders(status, created_at desc);
+
+create table if not exists analysis_credits (
+  id bigserial primary key,
+  company_id text not null references companies(id) on delete cascade,
+  delta integer not null,
+  reason text not null check (reason in ('pack', 'manual', 'usage', 'refund')),
+  order_id text references billing_orders(id) on delete set null,
+  note text not null default '',
+  user_id text references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists analysis_credits_company on analysis_credits(company_id, created_at desc);
+create unique index if not exists analysis_credits_order on analysis_credits(order_id) where reason = 'pack';
+
+create table if not exists analysis_usage (
+  id bigserial primary key,
+  company_id text not null references companies(id) on delete cascade,
+  user_id text references users(id) on delete set null,
+  report_id text,
+  source text not null check (source in ('plan', 'pack')),
+  created_at timestamptz not null default now()
+);
+create index if not exists analysis_usage_company on analysis_usage(company_id, created_at desc);
+
+create table if not exists telegram_guests (
+  telegram_id text primary key,
+  username text not null default '',
+  name text not null default '',
+  lang text not null default 'uk',
+  ref text not null default '',
+  used integer not null default 0,
+  awaiting text not null default '',
+  created_at timestamptz not null default now(),
+  last_at timestamptz not null default now()
+);
+
+create table if not exists guest_reports (
+  id text primary key,
+  telegram_id text not null references telegram_guests(telegram_id) on delete cascade,
+  report_id text references reports(id) on delete set null,
+  token text not null unique,
+  query text not null default '',
+  status text not null default 'pending' check (status in ('waiting', 'pending', 'running', 'done', 'failed')),
+  paid boolean not null default false,
+  created_at timestamptz not null default now(),
+  paid_at timestamptz,
+  expires_at timestamptz
+);
+create index if not exists guest_reports_created on guest_reports(created_at desc);
+create index if not exists guest_reports_guest on guest_reports(telegram_id, created_at desc);
+
+create table if not exists leads (
+  id bigserial primary key,
+  source text not null default 'telegram',
+  telegram_id text,
+  username text not null default '',
+  name text not null default '',
+  contact text not null default '',
+  ref text not null default '',
+  kind text not null default 'demo' check (kind in ('demo', 'paid')),
+  reports integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists leads_created on leads(created_at desc);
 
 do $$
 declare t text;

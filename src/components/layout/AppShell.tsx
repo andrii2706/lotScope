@@ -29,6 +29,7 @@ import { CommandPalette } from "./CommandPalette";
 import { NavList } from "./NavList";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
+import { BillingBanner } from "@/components/billing/BillingBanner";
 import { UserBlock, UserBlockSkeleton } from "./UserBlock";
 import { setLocalPref, useLocalPref } from "@/lib/client/localPref";
 
@@ -144,7 +145,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : loading ? (
               <PageLoader />
             ) : forbidden || signedOut ? null : (
-              <Fragment key={lang}>{children}</Fragment>
+              <Fragment key={lang}>
+                {!pathname.startsWith("/billing") && <BillingBanner enabled={Boolean(user && allows(user.role, "billing"))} />}
+                {children}
+              </Fragment>
             )}
           </div>
         </main>

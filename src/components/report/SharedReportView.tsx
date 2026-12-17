@@ -7,6 +7,7 @@ import { PartsList } from "@/components/report/PartsList";
 import { PoweredBy } from "@/components/report/PoweredBy";
 import { ApprovalBadge } from "@/components/report/ApprovalBadge";
 import { ScoreRing } from "@/components/report/ScoreRing";
+import { FullCost } from "@/components/report/FullCost";
 import { Fact, ListBlock, Block } from "@/components/report/ReportBlocks";
 import { VERDICT_ICON } from "@/components/report/reportStyles";
 import { money, moneyRange, usd } from "@/lib/shared/calc";
@@ -224,6 +225,8 @@ export function SharedReportView({ report: r, back }: { report: PublicReport; ba
             </div>
           </Block>
         )}
+
+        {r.full && <FullCost full={r.full} cost={cost} />}
 
         {r.expert && (r.expert.comment || r.expert.verdict) && (
           <Block title={t("Висновок експерта СТО")}>

@@ -49,7 +49,7 @@ Not verified: accuracy of repair estimates against a sample of lots with known r
 - `lucide-react` — icons
 - `@fontsource-variable/inter` (text), `@fontsource-variable/manrope` (headings, big numbers), `@fontsource-variable/geist-mono` (lot numbers, VIN)
 - Tests: built-in `node:test`, no extra libraries
-- Postgres through `pg` (plain SQL, schema in `db/schema.sql`, applied by `npm run db:migrate`): companies, users, sessions, invites, lessons, reports, report_photos, report_files, audit_log, market_cache, password_resets (`payments`, `usage`, `lot_unlocks` and `companies.plan/credits` are left from the removed billing and are no longer read). Reports and company settings live in the database
+- Postgres through `pg` (plain SQL, schema in `db/schema.sql`, applied by `npm run db:migrate`): companies, users, sessions, invites, lessons, reports, report_photos, report_files, audit_log, market_cache, password_resets, app_settings, billing_orders, analysis_credits, analysis_usage, telegram_guests, guest_reports, leads (`payments`, `usage`, `lot_unlocks` and `companies.plan/credits` are left from the old removed billing and are not read). Reports and company settings live in the database
 - Requires Node.js 20.9+
 
 ## Commands
@@ -100,6 +100,9 @@ not read the template). Restart the server after changing it.
 | `ANTHROPIC_PARTS_MODEL` | no | Model for the parts price search (web search must be enabled for the org). |
 | `CRON_SECRET` | for the daily job | Vercel sends it as `Authorization: Bearer …` to `/api/cron/daily` (schedule in `vercel.json`, once a day ≈ 8:30 Kyiv). Without it the job answers 403. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | for the Telegram bot | Bot from @BotFather. After deploy run `npm run telegram:webhook` (needs `APP_URL` on https) to register `/api/telegram/webhook` with the secret. Without them the "Підключити Telegram" button says the bot is not configured. `TELEGRAM_API_URL` overrides the API for tests. |
+| `WAYFORPAY_MERCHANT`, `WAYFORPAY_SECRET`, `WAYFORPAY_DOMAIN` | for card payments in UAH | WayForPay invoice (`CREATE_INVOICE`) and callback. `WAYFORPAY_API_URL` for tests. |
+| `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY` | for card payments in UAH | LiqPay checkout form (our page `/api/billing/liqpay/[id]` submits it) and callback. `LIQPAY_CHECKOUT_URL` for tests. |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | for card payments in USD/PLN | Stripe Checkout Session and webhook `/api/billing/hook/stripe`. `STRIPE_API_URL` for tests. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | for browser notifications | Generate once with `npm run push:keys`. Without them push is off; Telegram and email still work. |
 
 Never put a real key in `.env.example` and never commit `.env.local`.
@@ -136,7 +139,8 @@ src/components/
   auth/                      AuthForm, GoogleButton
   analysis/                  LotFinder, PhotoUploader (read marks), PhotoReadPanel (PhotoNo, MileageMissing, MileageAsk), HistoryUploader, VinHistoryPanel, VinDecodeButton, MarketPrice
   report/                    CostTable, PrintReport, PhotoCheck, ScoreRing, ExpertReviewCard, HistoryMarket, HistoryDocs, PartsPrices, ReportBlocks (Block, Kpi, Fact, ListBlock, EditField), reportStyles
-  admin/                     AuditList, AdminLog, CompanyTable, CreateCompany, AccuracyBenchmark
+  admin/                     AuditList, AdminLog, CompanyTable, CreateCompany, AccuracyBenchmark, BillingSettings, BillingOrders, CompanyBillingCard, LeadsTable
+  billing/                   BillingSummary, PlanPicker, PackList, OrdersTable, CheckoutDialog, BillingParts, BillingBanner, BillingBlock
   accuracy/                  ErrorChip, VersusCard, DamageCard, MakeTable, AwaitingCard, ReportsTable
   clients/                   ClientFields, ClientPicker (form), ReportClient (report header), EventComposer, Timeline, StatusPill
   portal/                    PortalCard, OffersCard (OfferBadge), JourneyCard (client page); PortalStage, PortalJourney, PortalOfferCard (public /c/[token])
@@ -299,6 +303,27 @@ A company has a market in its settings: `Settings.market` is `"ua"` (default) or
 - VIN decoder: `/api/vin-decode` tries the provider `/api/v2/vin-decoding` (`mapVinDecoding`, only with `AUCTION_API_KEY`) and falls back to NHTSA vPIC `DecodeVinValues` (`decodeVinVpic` in `lib/server/vpic.ts`, `mapVpicVin` in `lib/shared/vinDecode.ts`, cached 30 days as `vpic:vin:<VIN>`), which also fills a missing engine volume, fuel or plant from the provider answer. The button "Розшифрувати VIN" is always shown; it fills empty make/model, year, engine, fuel and stores `lot.plantCountry` (`isEuPlant`). A VIN neither source knows answers 404 "Не вдалося розшифрувати цей VIN…". Client 4xx answers are logged with `console.warn` (only 5xx and network errors with `console.error`), so the Next dev overlay does not pop up for expected answers. Both sources verified only against mocks.
 - Regional starting rates are rough (Canada from Meest's 3 499 CAD Toronto/Montreal → Chornomorsk, 2025; UAE from a 2026 dealer article, 1 800–2 500 $; no fresh EU figure). IAA Canada, Manheim, OPENLANE, ACV and other European platforms have no legitimate data source yet (research of 2026-11-03).
 
+## Payments
+
+Owner's scheme (2026-12-17): a company subscription (plan × number of managers, monthly or yearly with a discount) plus prepaid packs of analyses; card through WayForPay, LiqPay or Stripe, or a bank-transfer invoice. Prices are not in code: the superadmin sets them in `/admin` → «Ціни» (`app_settings` key `billing`, `BillingConfig`: plans with `usd`/`pln` per manager per month and analyses per manager, packs, yearly discount, provider switches, seller details for invoices, Telegram guest settings). Pure logic in `lib/shared/billing.ts` (tested in `tests/billing.test.mjs`), server in `lib/server/billing.ts` and `lib/server/payments.ts`, types in `types/billing.ts`.
+
+- `companies.subscription` jsonb: `{mode: contract|plan|none, planId, seats, period, anchor, until, paid}`. Every existing and new company starts on `contract` (no limits); personal and guest companies are always contract. The superadmin changes it on `/admin/company/[id]` (`CompanyBillingCard`: mode, plan, seats, period, until; manual analyses with a reason, `analysis_credits` reason `manual`), audited `company_billing` / `company_credits`.
+- Limits: a plan gives `analyses × seats` per monthly cycle from `anchor` (`cycleOf`); packs (`analysis_credits`, never expire) are spent after the plan's analyses run out (`usageSource`). `reserveAnalysis` (in `/api/analyze`, `/api/analyze/jobs` and the retry) reserves one analysis before it starts, in a transaction with a lock on the company: an `analysis_usage` row (plan or pack, a pack also gets a `-1` credit with note `usage:<id>`); with nothing left it answers 402 `code: "billing"` (the job keeps its payload as `failed`, so «Повторити» works after a purchase). `releaseAnalysis` gives the reservation back when the analysis fails or returns the demo; `attachUsage` links the report. Only new analyses stop: reports, clients, PDF keep working. Blocked managers see `BillingBlock` on the form with «Нагадати адміністратору» (`POST /api/billing/remind`, once per 24 h per company, `notifyUser` to admins). Admins see `BillingBanner` in `AppShell` 5 days before `until` and after it.
+- Seats count managers only (active managers plus pending manager invites, `activeManagers`); admin, leads and the expert are free. `seatCheck` blocks invites, activation and role changes to manager when the seats are full.
+- `/billing` (permission `billing`, company admin): status, plan picker (period, seats ≥ current managers), packs, order history; `CheckoutDialog` picks the provider (`providerOptions`: Ukraine — WayForPay, LiqPay (UAH at the NBU rate, `chargeIn`), Stripe (USD), invoice; Poland — Stripe (PLN) and invoice). `POST /api/billing/checkout` creates a `billing_orders` row (id `ls` + 16 hex) and returns the provider URL or `/billing/invoice/<id>` (printable, number `LS-YYYY-NNNN`, valid `INVOICE_VALID_DAYS`). Prepaid periods, no automatic recurring charge. Paying the same active plan extends from `until`; a different plan or seat count starts a new period with a pro-rata credit for all prepaid time (`prorationCredit`, from the full period price stored in `subscription.paid`), refused when it would make the price negative. The order keeps the credit and a snapshot of the subscription (`subscriptionKey`); `markOrderPaid` refuses an order with a credit when the subscription changed or it is older than `INVOICE_VALID_DAYS` (`staleOrder`): the order becomes `failed` / `stale_plan`, superadmins are notified (`billing_problem`), and the superadmin sets the plan by hand. A card payment that arrives on a cancelled order is flagged the same way. The superadmin cancels and marks paid only invoices. New plans get a random id on the server; a plan that a company uses cannot be deleted, only switched off. Seats: a repeat invite to the same email does not count twice. `billing_orders` survive company deletion (`company_id` set null).
+- Webhooks `/api/billing/hook/{wayforpay|liqpay|stripe}` verify the signature (WayForPay HMAC-MD5 and the `accept` answer, LiqPay sha1 or sha3-256, Stripe `t=,v1=` HMAC-SHA256 with 300 s tolerance) and call `markOrderPaid` (amount and currency must match, else `failed` / `amount_mismatch`), which extends the plan or adds the pack in one transaction and runs the `onOrderPaid` hook (guest orders). Invoices are marked paid by the superadmin in `/admin` → «Рахунки». Audit: `billing_checkout`, `billing_paid`, `billing_cancel`, `billing_prices`, `billing_remind`. All three providers were built from their official docs and verified only against the code; check each in test mode before selling.
+
+## Telegram guest mode
+
+People without an account can send the bot a Copart/IAAI link, lot number or VIN (mock: Design "LotScope — Оплати і гість у Telegram (макет)", board Telegram). On by default only when the superadmin sets guest prices or free reports in «Ціни» → «Гість у Telegram» (`freePerUser`, `dailyCap` of free reports for all guests, `fullReportUsd`/`fullReportPln`); needs `ANTHROPIC_API_KEY` and `AUCTION_API_KEY` (`guestReady`), never runs the demo. Code: `lib/server/guest.ts`, `lib/shared/guest.ts` (tested in `tests/guest.test.mjs`), bot routing in `telegramBot.ts` (a chat that is not a linked user or a portal chat is a guest).
+
+- Concurrency: `runGuestReport` claims the row (`pending` → `running`); a second «Повний звіт» within an hour answers that the link was already sent; a second payment for an already paid report is flagged `guest_refund`. The daily cron step `guests` (`cleanupGuestReports`) deletes guest reports and photos 30 days after creation when unpaid or after `expires_at` when paid. LiqPay `sandbox` counts as paid only outside production.
+- Tables: `telegram_guests` (language from Telegram, `ref` from `/start g_<code>`, `used` free reports, `awaiting`), `guest_reports` (`token`, `query`, `status waiting|pending|running|done|failed`, `paid`, `expires_at` = paid + `GUEST_DAYS` 30), `leads`. Guest reports are stored in `reports` of the companies `guest-ua` / `guest-pl` (`kind = 'guest'`, created by `ensureGuestCompany`, not listed anywhere in the console, not in the benchmark).
+- A free report is reserved atomically (`used < freePerUser`), runs in `after()` from the webhook (`maxDuration` 300): provider lot and up to 12 photos, `runAnalysis` with the guest company's rates, then a short message (`guestShortText`: verdict, score, zone, repair, turnkey, main risk, free left) with «Повний звіт · price» and «Демо для компанії». A failed lookup or analysis gives the free report back. One pending report per guest at a time.
+- Without free reports (or after the daily cap) the bot stores the query as `waiting` and offers the full report. «Повний звіт» creates a `guest` order (first enabled card provider for the market, UAH at the NBU rate for WayForPay/LiqPay) and sends the pay link; the paid hook (`registerGuestHooks`, registered in the billing webhook and admin billing routes) marks the report paid, records a `paid` lead, sends the link `/g/<token>` or runs the analysis first. A failed paid analysis tells the guest the money will be returned and notifies superadmins (`guest_refund`); refunds are manual.
+- `/g/[token]` (public, in `PUBLIC_PATHS` and the proxy list) shows `SharedReportView` with `full` (`FullCost`: every cost line, max bid when there is a market price, missing views); unpaid or still running shows a waiting card that polls, expired shows a notice. Photos via `/api/public/guest/[token]/photo/[n]`.
+- «Демо для компанії» (or `/demo`) asks for a phone (request_contact button) or company name and saves a `demo` lead, notifying superadmins. `/admin` → «Ліди» (`LeadsTable`, `GET /api/admin/leads`, `?format=csv`) shows counts and leads. Audit: `guest_report`, `guest_lead`, `guest_refund`.
+
 ## Feature switches and Carfax files
 
 - `src/config/features.ts` holds `FEATURES` (code switches, change and redeploy): `marketPriceAuto` (AUTO.RIA market price) and `vinHistoryAuto` (automatic VIN history: VinAudit + provider auction history). Both are `false` since 2026-11-07 because they cost money: the form hides `MarketPrice` and `VinHistoryPanel`, `useVinHistory` does not call the API, `/api/market` answers `configured: false`, `/api/history` POST answers `configured: false` and GET returns `enabled`. Step 5 of the form is then "Звіт Carfax чи AutoCheck" with only `HistoryUploader`.
@@ -385,7 +410,7 @@ and data URLs for unsaved ones. A report is visible to its author, to a team lea
 
 ## Accounts and access
 
-LotScope is sold to companies under a contract outside the app: there are no payments, plans, credits or report limits inside it. Access is invite-only.
+Companies pay under a contract outside the app («Договір», the default) or inside it (see «Payments»). Access is invite-only.
 
 - Auth is hand-written: scrypt password hashes (`lib/server/password.ts`), random session tokens stored as
   SHA-256 in `sessions`, httpOnly cookie `ls_session` (Secure when the request is https).
@@ -446,7 +471,7 @@ User-facing text never mentions the backend: no environment variables, keys, dat
 
 ## Roadmap for selling to companies
 
-0. Payments (not started, owner's decision 2026-12-04): a company subscription (plan + number of managers, monthly or yearly) and prepaid packs of analyses. Provider not chosen yet; the old `payments`, `usage`, `lot_unlocks`, `companies.plan/credits` tables are leftovers, not a design.
+0. Payments: built (see «Payments»); verify each provider in its test mode with real keys.
 
 1. Photos in object storage instead of `report_photos` text rows.
 3. A contract template and a privacy policy for client companies.

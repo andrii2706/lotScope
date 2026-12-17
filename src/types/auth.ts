@@ -14,7 +14,8 @@ export type Permission =
   | "accuracy"
   | "clients"
   | "settings"
-  | "audit";
+  | "audit"
+  | "billing";
 
 export interface Actor {
   role: Role;

@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AuditList } from "@/components/admin/AuditList";
 import { PoweredByCard } from "@/components/admin/PoweredByCard";
+import { CompanyBillingCard } from "@/components/admin/CompanyBillingCard";
 import { stamp } from "@/lib/shared/labels";
 import { api } from "@/lib/client/api";
 import { ROLE_LABEL } from "@/lib/shared/roles";
@@ -110,6 +111,7 @@ export default function CompanyPage() {
       </section>
 
       <PoweredByCard companyId={c.id} refCode={c.ref_code} poweredBy={c.powered_by} onChange={reload} />
+      {c.kind === "team" && <CompanyBillingCard companyId={c.id} />}
 
       <section className="card mb-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">

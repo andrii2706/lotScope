@@ -65,6 +65,16 @@ export const ACTION_LABEL: Record<string, string> = L({
   goals: "Змінено цілі",
   demo_seed: "Створено демо-компанію",
   accuracy_export: "Експортовано бенчмарк точності",
+  billing_checkout: "Розпочато оплату",
+  billing_paid: "Платіж зараховано вручну",
+  billing_cancel: "Платіж скасовано",
+  billing_prices: "Змінено ціни",
+  billing_remind: "Нагадування про оплату",
+  company_billing: "Змінено тариф компанії",
+  company_credits: "Додано аналізи компанії",
+  guest_report: "Гостьовий звіт у Telegram",
+  guest_lead: "Новий лід з Telegram",
+  guest_refund: "Потрібно повернути оплату гостю",
 });
 
 export const AUDIT_GROUPS = ["clients", "reports", "team", "access", "settings"] as const;

@@ -1,4 +1,4 @@
-import { Activity, Contact, Crosshair, FileText, HandCoins, House, Plus, ScrollText, Search, Settings2, ShieldCheck, Users, Wrench } from "lucide-react";
+import { Activity, Contact, CreditCard, Crosshair, FileText, HandCoins, House, Plus, ScrollText, Search, Settings2, ShieldCheck, Users, Wrench } from "lucide-react";
 import type { NavGroup, NavItem } from "@/types/ui";
 import { L } from "@/lib/shared/i18n";
 
@@ -19,6 +19,7 @@ export const NAV: NavItem[] = L([
   { href: "/team", label: "Команда", icon: Users, permission: "team", group: "manage" },
   { href: "/audit", label: "Журнал дій", icon: ScrollText, permission: "audit", group: "manage" },
   { href: "/settings", label: "Налаштування", icon: Settings2, permission: "settings", group: "manage" },
+  { href: "/billing", label: "Оплата", icon: CreditCard, permission: "billing", group: "manage" },
   { href: "/admin", label: "Консоль", icon: ShieldCheck, permission: "console", group: "manage" },
 ]);
 
@@ -33,7 +34,7 @@ export const EXTRA_CRUMBS: Record<string, string> = L({
   "/me": "Мій профіль",
 });
 
-export const PUBLIC_PATHS = ["/r", "/review", "/c"];
+export const PUBLIC_PATHS = ["/r", "/review", "/c", "/g"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

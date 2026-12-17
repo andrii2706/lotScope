@@ -1,5 +1,7 @@
 "use client";
 
+import { BillingBlock } from "@/components/billing/BillingBlock";
+import { useBillingStatus } from "@/lib/client/billing";
 import { AUCTIONS, AUCTION_NAMES, isEuPlant, regionOf } from "@/lib/shared/auctions";
 import { Combobox } from "@/components/ui/Combobox";
 import { useMakes, useModels } from "@/lib/client/cars";
@@ -39,6 +41,8 @@ export default function NewAnalysisPage() {
   const [lot, setLot] = useState<LotInput>(EMPTY_LOT);
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   const [status, setStatus] = useState<AnalyzeStatus | null>(null);
+  const billing = useBillingStatus(Boolean(status?.configured));
+  const billingBlocked = Boolean(billing?.blocked);
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState(0);
   const [error, setError] = useState("");
@@ -318,6 +322,8 @@ export default function NewAnalysisPage() {
           </Notice>
         </div>
       )}
+
+      {billing?.blocked && <BillingBlock status={billing} />}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
         <div className="space-y-5">
@@ -688,7 +694,7 @@ export default function NewAnalysisPage() {
               </div>
             )}
 
-            <Button size="lg" className="mt-4 hidden w-full lg:inline-flex" disabled={!ready || loading} onClick={() => submit()}>
+            <Button size="lg" className="mt-4 hidden w-full lg:inline-flex" disabled={!ready || loading || billingBlocked} onClick={() => submit()}>
               {t("Проаналізувати лот")} <ArrowRight className="size-5" />
             </Button>
             {askMileage && (
@@ -723,7 +729,7 @@ export default function NewAnalysisPage() {
             <MileageAsk onFill={focusMileage} onSkip={() => submit(true)} />
           </div>
         )}
-        <Button size="lg" className="w-full" disabled={!ready || loading} onClick={() => submit()}>
+        <Button size="lg" className="w-full" disabled={!ready || loading || billingBlocked} onClick={() => submit()}>
           {ready ? t("Проаналізувати лот") : hint} {ready && <ArrowRight className="size-5" />}
         </Button>
       </div>

@@ -5,6 +5,8 @@ import { ensureRefCode } from "./refCode.ts";
 import { calculate } from "../shared/calc.ts";
 import { withLang, langOf } from "../shared/i18n.ts";
 import { approvalOf } from "../shared/review.ts";
+import { GUEST_TOKEN_RE } from "../shared/guest.ts";
+import type { GuestReportState } from "@/types/guest";
 import type { ExpertReview, PublicReport, Report } from "@/types/report";
 
 export const TOKEN_RE = /^[A-Za-z0-9_-]{16,40}$/;
@@ -40,7 +42,24 @@ export async function reportForPortal(reportId: string, companyId: string, photo
   return rows[0] ? buildPublicReport(rows[0], photoBase, false) : null;
 }
 
-async function buildPublicReport(row: SharedRow, photoBase: string, count: boolean): Promise<PublicReport> {
+export async function guestPublicReport(token: string): Promise<{ report: PublicReport | null; state: GuestReportState | null }> {
+  if (!GUEST_TOKEN_RE.test(token)) return { report: null, state: null };
+  const rows = await query<SharedRow & { paid: boolean; status: string; expired: boolean; title: string }>(
+    `select r.id, r.company_id, c.name as company_name, c.ref_code, c.powered_by, r.body, r.created_at, r.title, g.paid, g.status,
+            coalesce(g.expires_at < now(), false) as expired,
+            (select count(*) from report_photos p where p.report_id = r.id)::int as photos
+       from guest_reports g left join reports r on r.id = g.report_id left join companies c on c.id = r.company_id
+      where g.token = $1`,
+    [token],
+  );
+  const row = rows[0];
+  if (!row) return { report: null, state: null };
+  const state: GuestReportState = { paid: row.paid, failed: row.status === "failed", expired: row.expired, title: row.title ?? "" };
+  if (!row.paid || row.expired || !row.id || !row.body) return { report: null, state };
+  return { report: await buildPublicReport(row, `/api/public/guest/${token}/photo`, false, true), state };
+}
+
+async function buildPublicReport(row: SharedRow, photoBase: string, count: boolean, full = false): Promise<PublicReport> {
   const settings = await costSettings(row.company_id);
   const refCode = row.powered_by === false ? "" : (row.ref_code ?? (await ensureRefCode(row.company_id, row.company_name)));
   const body = row.body;
@@ -94,5 +113,14 @@ async function buildPublicReport(row: SharedRow, photoBase: string, count: boole
       savingsUsd: cost.savingsUsd,
       savingsPct: cost.savingsPct,
     },
+    ...(full
+      ? {
+          full: {
+            groups: withLang(langOf(settings.market), () => cost.groups.map((g) => ({ title: g.title, subtotal: g.subtotal, lines: g.lines.map((l) => ({ label: l.label, usd: l.usd })) }))),
+            maxBidUsd: cost.maxBidUsd,
+            missingViews: a.missingViews,
+          },
+        }
+      : {}),
   };
 }
