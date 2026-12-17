@@ -3,6 +3,7 @@ import { audit, clientAudit } from "./audit.ts";
 import { newId, userById } from "./auth.ts";
 import { clientScope, clientScopeParams, clientScopeSql, findClient } from "./clients.ts";
 import { query, tx } from "./db.ts";
+import { isPortalCode, linkPortalTelegram, portalChatMarket, unlinkPortalTelegram } from "./portal.ts";
 import { dueItems, endOfDayIn, tzOf } from "./reminders.ts";
 import { botUsername, downloadFile, escapeHtml, sendMessage, tg, type InlineButton } from "./telegram.ts";
 import { langOf, t, withLang } from "../shared/i18n.ts";
@@ -102,6 +103,17 @@ async function handleStart(m: TgMessage, code: string) {
   );
 }
 
+async function handlePortalStart(m: TgMessage, code: string) {
+  const linked = await linkPortalTelegram(code, String(m.chat.id));
+  if (!linked) {
+    await sendMessage(m.chat.id, t("Посилання застаріло. Відкрийте кабінет клієнта й натисніть «Отримувати в Telegram» ще раз."));
+    return;
+  }
+  await withLang(langOf(linked.market === "pl" ? "pl" : "ua"), () =>
+    sendMessage(m.chat.id, t("Готово! Сповіщення про ваше авто від «{v0}» приходитимуть сюди.\n\n/stop — вимкнути.", { v0: escapeHtml(linked.company) })),
+  );
+}
+
 async function handleToday(m: TgMessage, user: CurrentUser) {
   const items = await dueItems(user.id, endOfDayIn(tzOf(user.market)), 15);
   const now = Date.now();
@@ -189,8 +201,16 @@ export async function handleUpdate(update: TgUpdate): Promise<void> {
   if (!m || m.chat.type !== "private") return;
   const text = (m.text ?? "").trim();
   const start = /^\/start(?:\s+([A-Za-z0-9_-]{6,40}))?$/.exec(text);
-  if (start?.[1]) return handleStart(m, start[1]);
+  if (start?.[1]) return isPortalCode(start[1]) ? handlePortalStart(m, start[1]) : handleStart(m, start[1]);
   const user = await linkedUser(m.chat.id);
+  const portalMarket = user ? null : await portalChatMarket(String(m.chat.id));
+  if (portalMarket) {
+    if (text === "/stop") await unlinkPortalTelegram(String(m.chat.id));
+    await withLang(langOf(portalMarket === "pl" ? "pl" : "ua"), () =>
+      sendMessage(m.chat.id, text === "/stop" ? t("Сповіщення про авто вимкнено.") : t("Сюди приходять сповіщення про ваше авто. Із питаннями пишіть менеджеру. /stop — вимкнути сповіщення.")),
+    );
+    return;
+  }
   if (!user) {
     await sendMessage(m.chat.id, t("Це бот LotScope. Щоб підключити акаунт, відкрийте «Мій профіль» у LotScope і натисніть «Підключити Telegram»."));
     return;

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Select, toast } from "@/components/ui";
 import { addClientEvent } from "@/lib/client/clients";
 import { copyText } from "@/lib/client/clipboard";
-import { closeMessage, openMessage, useMessageTarget } from "@/lib/client/message";
+import { closeMessage, messagePreset, openMessage, useMessageTarget } from "@/lib/client/message";
 import { useCan, useMe } from "@/lib/client/me";
 import { useReports, useSettings } from "@/lib/client/store";
 import { CHANNEL_LABEL, kindOfChannel } from "@/lib/shared/clients";
@@ -31,7 +31,7 @@ function MessageComposer({ client }: { client: ClientSummary }) {
   const [channel, setChannel] = useState<ContactChannel>(() => (client.channel && channels.includes(client.channel) ? client.channel : (channels[0] ?? "telegram")));
   const templates = useMemo(() => templatesOf(settings.messageTemplates), [settings.messageTemplates]);
   const [tpl, setTpl] = useState("");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => messagePreset());
   const [log, setLog] = useState(true);
   const area = useRef<HTMLTextAreaElement>(null);
 

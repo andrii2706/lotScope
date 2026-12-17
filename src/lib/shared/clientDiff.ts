@@ -1,6 +1,7 @@
 import { CHANNEL_LABEL, KIND_LABEL, STATUS_LABEL, isChannel, isClientStatus, isEventKind } from "./clients.ts";
 import { L, fmtDate, fmtInt, t } from "./i18n.ts";
 import { LOST_REASON_LABEL, isLostReason } from "./outcome.ts";
+import { JOURNEY_LABEL, isJourneyStep } from "./portal.ts";
 import { sourceLabel } from "./sources.ts";
 import type { AuditChange } from "@/types/admin";
 import type { ClientOutcome, ClientWish } from "@/types/clients";
@@ -47,6 +48,10 @@ export const FIELD_LABEL: Record<string, string> = L({
   stepDone: "Крок виконано",
   file: "Файл",
   report: "Звіт",
+  portal: "Кабінет клієнта",
+  bid: "Ставка для погодження",
+  journey: "Шлях авто",
+  showReports: "Звіти в кабінеті",
 });
 
 const years = (w: ClientWish) => (w.yearFrom || w.yearTo ? `${w.yearFrom || ""}-${w.yearTo || ""}` : "");
@@ -120,6 +125,12 @@ export function changeValue(field: string, value: string): string {
     case "transmission":
     case "drive":
       return WISH_VALUE[field]?.[value] ?? value;
+    case "portal":
+    case "showReports":
+      return value === "on" ? t("увімкнено") : value === "off" ? t("вимкнено") : value;
+    case "journey":
+      return isJourneyStep(value) ? JOURNEY_LABEL[value] : value;
+    case "bid":
     case "budget":
       return `${fmtInt(Number(value))} $`;
     case "mileage":

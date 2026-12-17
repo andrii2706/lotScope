@@ -306,6 +306,43 @@ create table if not exists review_links (
 );
 create index if not exists review_links_report on review_links(report_id);
 
+alter table clients add column if not exists portal_token text;
+alter table clients add column if not exists portal_views integer not null default 0;
+alter table clients add column if not exists portal_viewed_at timestamptz;
+alter table clients add column if not exists portal_reports boolean not null default true;
+alter table clients add column if not exists portal_telegram_id text;
+create unique index if not exists clients_portal_token on clients(portal_token) where portal_token is not null;
+
+create table if not exists portal_offers (
+  report_id text primary key references reports(id) on delete cascade,
+  client_id text not null references clients(id) on delete cascade,
+  bid_usd integer not null default 0,
+  decision text,
+  decided_bid integer,
+  decided_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+create index if not exists portal_offers_client on portal_offers(client_id);
+
+create table if not exists client_journey (
+  id text primary key,
+  client_id text not null references clients(id) on delete cascade,
+  company_id text not null references companies(id) on delete cascade,
+  step text not null,
+  at date not null,
+  note text not null default '',
+  photo text,
+  user_id text references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists client_journey_step on client_journey(client_id, step);
+
+create table if not exists portal_telegram_links (
+  code text primary key,
+  client_id text not null references clients(id) on delete cascade,
+  expires_at timestamptz not null
+);
+
 do $$
 declare t text;
 begin

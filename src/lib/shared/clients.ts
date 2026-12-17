@@ -66,6 +66,7 @@ export const KIND_LABEL: Record<ClientEventKind, string> = L({
   meeting: "Зустріч",
   note: "Нотатка",
   status: "Зміна статусу",
+  portal: "Кабінет клієнта",
 });
 
 export const EMPTY_WISH: ClientWish = {

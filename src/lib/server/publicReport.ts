@@ -9,20 +9,38 @@ import type { ExpertReview, PublicReport, Report } from "@/types/report";
 
 export const TOKEN_RE = /^[A-Za-z0-9_-]{16,40}$/;
 
-export async function findShared(token: string) {
+interface SharedRow {
+  id: string;
+  company_id: string;
+  company_name: string;
+  ref_code: string | null;
+  powered_by: boolean;
+  body: Report;
+  created_at: Date;
+  photos: number;
+}
+
+const SHARED_SELECT = `select r.id, r.company_id, c.name as company_name, c.ref_code, c.powered_by, r.body, r.created_at, (select count(*) from report_photos p where p.report_id = r.id)::int as photos
+       from reports r join companies c on c.id = r.company_id`;
+
+export async function findShared(token: string): Promise<SharedRow | null> {
   if (!TOKEN_RE.test(token)) return null;
-  const rows = await query<{ id: string; company_id: string; company_name: string; ref_code: string | null; powered_by: boolean; body: Report; created_at: Date; photos: number }>(
-    `select r.id, r.company_id, c.name as company_name, c.ref_code, c.powered_by, r.body, r.created_at, (select count(*) from report_photos p where p.report_id = r.id)::int as photos
-       from reports r join companies c on c.id = r.company_id
-      where r.share_token = $1 and not c.suspended and r.body->>'status' is null`,
-    [token],
-  );
+  const rows = await query<SharedRow>(`${SHARED_SELECT} where r.share_token = $1 and not c.suspended and r.body->>'status' is null`, [token]);
   return rows[0] ?? null;
 }
 
 export async function publicReport(token: string, count: boolean): Promise<PublicReport | null> {
   const row = await findShared(token);
   if (!row) return null;
+  return buildPublicReport(row, `/api/public/report/${token}/photo`, count);
+}
+
+export async function reportForPortal(reportId: string, companyId: string, photoBase: string): Promise<PublicReport | null> {
+  const rows = await query<SharedRow>(`${SHARED_SELECT} where r.id = $1 and r.company_id = $2 and not c.suspended and r.body->>'status' is null`, [reportId, companyId]);
+  return rows[0] ? buildPublicReport(rows[0], photoBase, false) : null;
+}
+
+async function buildPublicReport(row: SharedRow, photoBase: string, count: boolean): Promise<PublicReport> {
   const settings = await costSettings(row.company_id);
   const refCode = row.powered_by === false ? "" : (row.ref_code ?? (await ensureRefCode(row.company_id, row.company_name)));
   const body = row.body;
@@ -64,7 +82,7 @@ export async function publicReport(token: string, count: boolean): Promise<Publi
     },
     expert: expert ? { expert: expert.expert, verdict: expert.verdict || null, comment: expert.comment } : null,
     approval: approvalOf(body.review),
-    photos: Array.from({ length: row.photos }, (_, i) => `/api/public/report/${token}/photo/${i}`),
+    photos: Array.from({ length: row.photos }, (_, i) => `${photoBase}/${i}`),
     demo: body.demo === true,
     cost: {
       currency: cost.currency,
