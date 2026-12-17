@@ -1,13 +1,13 @@
 "use client";
 
 import { confirmDialog, Button, Card, Field, NumberInput, PageHeader, Segmented, PageLoader } from "@/components/ui";
-import { CircleCheck, Globe, Landmark, MessageSquareText, Palette, RotateCcw, ShieldCheck, Target, Truck, Upload, Wrench } from "lucide-react";
+import { CircleCheck, Crosshair, Globe, Landmark, MessageSquareText, Palette, RotateCcw, ShieldCheck, Target, Truck, Upload, Wrench } from "lucide-react";
 import { TemplatesEditor } from "@/components/settings/TemplatesEditor";
 import { useRef, useState, type CSSProperties } from "react";
 import { ACCENTS, REGION_ROWS, SETTINGS_SECTIONS } from "@/config/settings";
 import { accentInk, accentText } from "@/lib/shared/color";
 import { DEFAULT_SETTINGS, PL_DEFAULTS } from "@/lib/shared/defaults";
-import { refreshMe } from "@/lib/client/me";
+import { refreshMe, useCan } from "@/lib/client/me";
 import { fileToLogo } from "@/lib/client/images";
 import { useRates } from "@/lib/client/rates";
 import { saveSettings, useHydrated, useSettings } from "@/lib/client/store";
@@ -22,6 +22,7 @@ export default function SettingsPage() {
   const logoInput = useRef<HTMLInputElement>(null);
   const [logoError, setLogoError] = useState("");
   const rates = useRates();
+  const canBenchmark = useCan("accuracy");
 
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     void saveSettings({ ...settings, [key]: value });
@@ -55,7 +56,7 @@ export default function SettingsPage() {
       <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <nav aria-label={t("Розділи налаштувань")} className="hidden lg:block">
           <ul className="sticky top-24 space-y-1">
-            {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
+            {SETTINGS_SECTIONS.filter((s) => s.id !== "benchmark" || canBenchmark).map(({ id, label, icon: Icon }) => (
               <li key={id}>
                 <a
                   href={`#${id}`}
@@ -399,6 +400,25 @@ export default function SettingsPage() {
               </span>
             </label>
           </Card>
+
+          {canBenchmark && (
+          <Card id="benchmark" icon={<Crosshair className="size-5" />} title={t("Дані точності для бенчмарку")} hint={t("LotScope може показувати загальну точність оцінок у порівнянні між компаніями. Для цього потрібна ваша згода.")}>
+            <label className="flex items-start gap-3 rounded-xl border border-line2 p-3.5">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4.5 accent-[var(--accent)]"
+                checked={settings.shareAccuracy}
+                onChange={(e) => set("shareAccuracy", e.target.checked)}
+              />
+              <span className="text-sm">
+                <span className="block font-bold">{t("Ділитися знеособленими даними точності")}</span>
+                <span className="block text-xs text-muted">
+                  {t("У загальну статистику потрапляють лише похибки оцінок за місяцем, ринком, маркою й типом пошкодження. Без VIN, назв авто, клієнтів, менеджерів і назви компанії. Групи, де менше 5 звітів або менше 3 компаній, не використовуються.")}
+                </span>
+              </span>
+            </label>
+          </Card>
+          )}
 
           <Card id="templates" icon={<MessageSquareText className="size-5" />} title={t("Шаблони повідомлень")} hint={t("Готові тексти для клієнтів: менеджер обирає шаблон у картці клієнта, копіює або відкриває месенджер.")}>
             <TemplatesEditor saved={settings.messageTemplates} onSave={(list) => saveSettings({ ...settings, messageTemplates: list })} />

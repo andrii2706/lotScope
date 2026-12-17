@@ -15,7 +15,7 @@ import { api } from "@/lib/client/api";
 import { calculate, moneyRange } from "@/lib/shared/calc";
 import { ROLE_LABEL } from "@/lib/shared/roles";
 import { useHydrated, useReports } from "@/lib/client/store";
-import { useMe } from "@/lib/client/me";
+import { useCan, useMe } from "@/lib/client/me";
 import { userMessage } from "@/lib/shared/errors";
 import { METRIC_LABEL, PERIODS, PERIOD_LABEL, SIGNAL_LABEL, conversionPct, deltaPct, emptyMetrics, signalsFor, toCsv } from "@/lib/shared/stats";
 import { CLIENT_STATUSES, STATUS_LABEL } from "@/lib/shared/clients";
@@ -59,6 +59,7 @@ export default function ActivityPage() {
   const reports = useReports();
   const settings = useCostSettings();
   const me = useMe();
+  const canAccuracy = useCan("accuracy");
   const myId = me.status === "ready" ? (me.user?.id ?? "") : "";
 
   useEffect(() => {
@@ -398,7 +399,7 @@ export default function ActivityPage() {
         </section>
       )}
 
-      {hydrated && <AccuracyPanel reports={user ? reports.filter((r) => r.authorId === user) : reports} />}
+      {hydrated && <AccuracyPanel compact={canAccuracy} reports={user ? reports.filter((r) => r.authorId === user) : reports} />}
 
       <h2 className="mb-3 text-lg font-semibold">{user ? t("Звіти вибраної людини") : scope === "self" ? t("Мої звіти") : t("Звіти")}</h2>
       {!hydrated ? (

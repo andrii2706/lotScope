@@ -9,9 +9,10 @@ import { CreateCompany } from "@/components/admin/CreateCompany";
 import { DemoCompany } from "@/components/admin/DemoCompany";
 import { CompanyTable } from "@/components/admin/CompanyTable";
 import { AdminLog } from "@/components/admin/AdminLog";
+import { AccuracyBenchmark } from "@/components/admin/AccuracyBenchmark";
 import { t } from "@/lib/shared/i18n";
 
-type Tab = "teams" | "personal" | "log";
+type Tab = "teams" | "personal" | "accuracy" | "log";
 
 export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("teams");
@@ -86,6 +87,7 @@ export default function AdminPage() {
         options={[
           { value: "teams", label: t("Компанії") },
           { value: "personal", label: t("Особисті") },
+          { value: "accuracy", label: t("Точність") },
           { value: "log", label: t("Журнал") },
         ]}
       />
@@ -93,6 +95,7 @@ export default function AdminPage() {
       {tab === "teams" && <CreateCompany onCreate={post} />}
       {tab === "teams" && <DemoCompany onCreate={post} />}
       {(tab === "teams" || tab === "personal") && <CompanyTable companies={data.companies} kind={tab} />}
+      {tab === "accuracy" && <AccuracyBenchmark />}
       {tab === "log" && <AdminLog />}
     </div>
   );

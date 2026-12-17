@@ -1,9 +1,9 @@
 "use client";
 
-import { CircleCheck, Target } from "lucide-react";
-import { useState } from "react";
+import { CircleCheck, Clock, Target } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Button, NumberInput } from "@/components/ui";
-import { accuracyRow } from "@/lib/shared/accuracy";
+import { accuracyRow, actualDueDays } from "@/lib/shared/accuracy";
 import { currencySign, money, type Money } from "@/lib/shared/calc";
 import { updateReport } from "@/lib/client/store";
 import { fmtDate, t } from "@/lib/shared/i18n";
@@ -17,6 +17,12 @@ export function ActualRepairCard({ report, money: m }: { report: Report; money: 
   const [note, setNote] = useState(saved?.note ?? "");
   const [editing, setEditing] = useState(!saved);
   const row = accuracyRow(report);
+  const dueDays = saved ? null : actualDueDays(report);
+  const ref = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (window.location.hash === "#actual") ref.current?.scrollIntoView({ block: "start" });
+  }, []);
 
   const save = () => {
     const usd = value / m.rate;
@@ -25,14 +31,22 @@ export function ActualRepairCard({ report, money: m }: { report: Report; money: 
   };
 
   return (
-    <section className="card mt-5 p-5 sm:p-6">
+    <section ref={ref} id="actual" className="card mt-5 scroll-mt-24 p-5 sm:p-6">
+      {dueDays !== null && (
+        <p className="mb-4 flex items-start gap-2.5 rounded-xl bg-warn-bg px-3.5 py-3 text-sm">
+          <Clock className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+          <span>
+            <strong>{t("Авто куплено {v0} дн. тому.", { v0: dueDays })}</strong> {t("Внесіть, скільки ремонт коштував насправді.")}
+          </span>
+        </p>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-base font-semibold">
             <Target className="size-4 text-muted" /> {t("Фактичний ремонт")}
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-muted">
-            {t("Коли авто відремонтують, внесіть реальну вартість. Так на сторінці «Ефективність» видно, наскільки точно оцінюють ШІ та експерт.")}
+            {t("Коли авто відремонтують, внесіть реальну вартість. Так видно, наскільки точно оцінюють ШІ та експерт.")}
           </p>
         </div>
         {saved && !editing && (

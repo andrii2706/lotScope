@@ -26,6 +26,7 @@ export interface ReportRow {
   share_token?: string | null;
   share_views?: number | null;
   share_viewed_at?: Date | null;
+  bought_at?: string | null;
 }
 
 export interface PreparedPhoto {

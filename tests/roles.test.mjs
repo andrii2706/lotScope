@@ -47,3 +47,9 @@ test("запрошення: адмін кличе керівника, керів
   assert.ok(INVITABLE_BY_ADMIN.includes("lead"));
   assert.ok(!INVITABLE_BY_SUPERADMIN.includes("lead"));
 });
+
+test("точність оцінок бачать лише адмін компанії й керівник команди", () => {
+  assert.equal(routePermission("/accuracy"), "accuracy");
+  for (const r of ["admin", "lead"]) assert.ok(can(as(r), "accuracy"), r);
+  for (const r of ["manager", "expert", "user", "superadmin"]) assert.equal(can(as(r), "accuracy"), false, r);
+});

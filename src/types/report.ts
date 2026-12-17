@@ -139,6 +139,7 @@ export interface Settings {
   theme: ThemeChoice;
   expertName: string;
   requireApproval: boolean;
+  shareAccuracy: boolean;
 
   eurUsd: number;
   usdUah: number;
@@ -244,6 +245,7 @@ export interface Report {
   error?: string;
   share?: { token: string; views: number; viewedAt: string | null } | null;
   actualRepair?: ActualRepair | null;
+  boughtAt?: string | null;
   review?: ReportReview | null;
 }
 

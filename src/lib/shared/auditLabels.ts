@@ -61,6 +61,7 @@ export const ACTION_LABEL: Record<string, string> = L({
   telegram_link: "Підключено Telegram",
   goals: "Змінено цілі",
   demo_seed: "Створено демо-компанію",
+  accuracy_export: "Експортовано бенчмарк точності",
 });
 
 export const AUDIT_GROUPS = ["clients", "reports", "team", "access", "settings"] as const;

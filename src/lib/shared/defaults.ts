@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
   expertName: "",
   requireApproval: false,
+  shareAccuracy: false,
 
   eurUsd: 1.16,
   usdUah: 42,

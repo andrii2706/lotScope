@@ -17,7 +17,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Lightbox } from "@/components/ui/Lightbox";
 import { PartsPrices } from "@/components/report/PartsPrices";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CostBar, CostTable } from "@/components/report/CostTable";
 import { ExpertReviewCard } from "@/components/report/ExpertReviewCard";
 import { HistoryMarket } from "@/components/report/HistoryMarket";
@@ -64,6 +64,10 @@ export default function ReportPage() {
   const [focusPart, setFocusPart] = useState<number | null>(null);
   const galleryRef = useRef<HTMLDivElement>(null);
   const mode = useReportMode();
+
+  useEffect(() => {
+    if (window.location.hash === "#actual") setReportMode("self");
+  }, []);
 
   const report = reports.find((r) => r.id === id);
   useCrumbTitle(report ? lotTitle(report.lot) : null);

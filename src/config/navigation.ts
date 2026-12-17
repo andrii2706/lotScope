@@ -1,4 +1,4 @@
-import { Activity, Contact, FileText, HandCoins, House, Plus, ScrollText, Search, Settings2, ShieldCheck, Users, Wrench } from "lucide-react";
+import { Activity, Contact, Crosshair, FileText, HandCoins, House, Plus, ScrollText, Search, Settings2, ShieldCheck, Users, Wrench } from "lucide-react";
 import type { NavGroup, NavItem } from "@/types/ui";
 import { L } from "@/lib/shared/i18n";
 
@@ -15,6 +15,7 @@ export const NAV: NavItem[] = L([
   { href: "/expert", label: "Експерт СТО", icon: Wrench, permission: "expert", group: "work" },
   { href: "/sales", label: "Продажі", icon: HandCoins, permission: "clients", group: "analytics" },
   { href: "/activity", label: "Ефективність", icon: Activity, permission: "activity", group: "analytics" },
+  { href: "/accuracy", label: "Точність оцінок", icon: Crosshair, permission: "accuracy", group: "analytics" },
   { href: "/team", label: "Команда", icon: Users, permission: "team", group: "manage" },
   { href: "/audit", label: "Журнал дій", icon: ScrollText, permission: "audit", group: "manage" },
   { href: "/settings", label: "Налаштування", icon: Settings2, permission: "settings", group: "manage" },
