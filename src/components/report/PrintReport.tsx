@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { CostBar, CostTable } from "@/components/report/CostTable";
 import { ScoreRing } from "@/components/report/ScoreRing";
 import { DecisionCard } from "@/components/report/DecisionCard";
+import { SimilarPrint } from "@/components/report/SimilarCases";
+import type { SimilarData } from "@/types/similar";
 import type { WhyContext } from "@/lib/shared/costWhy";
 import { money, moneyRange, usd } from "@/lib/shared/calc";
 import { partRange } from "@/lib/shared/partsPricing";
@@ -35,6 +37,7 @@ export function PrintReport({
   why,
   poweredBy,
   locked,
+  similar,
 }: {
   report: Report;
   settings: Settings;
@@ -45,6 +48,7 @@ export function PrintReport({
   why?: WhyContext;
   poweredBy?: string | null;
   locked?: boolean;
+  similar?: SimilarData | null;
 }) {
   const { lot, analysis } = report;
   const verdict = VERDICT[analysis.verdict] ?? VERDICT.caution;
@@ -302,6 +306,12 @@ export function PrintReport({
           <p className="mt-1.5 text-xs text-muted">
             {t("Ціни з оголошень на")} {new Date(report.partsSearch.checkedAt).toLocaleDateString(localeOf())}{t(", з роботами з установки. Наявність і сумісність уточнюються перед покупкою.")}
           </p>
+        </Block>
+      )}
+
+      {!client && similar?.summary && (
+        <Block title={t("Ваші схожі випадки")}>
+          <SimilarPrint data={similar} money={cost} repair={{ min: report.overrides.repairMinUsd ?? analysis.repairMinUsd, max: report.overrides.repairMaxUsd ?? analysis.repairMaxUsd }} />
         </Block>
       )}
 

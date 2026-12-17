@@ -4,6 +4,7 @@ import { MAX_PHOTOS } from "../shared/defaults.ts";
 import { demoAnalysis } from "./demo.ts";
 import { normalizeAnalysis } from "./normalize.ts";
 import { ANALYSIS_SCHEMA, buildLotText, lessonsBlock, systemPrompt } from "./prompt.ts";
+import { similarForPrompt } from "./similar.ts";
 import { query } from "./db.ts";
 import { vinFlags } from "../shared/vin.ts";
 import { mileagePatch, odometerFlags } from "../shared/odometer.ts";
@@ -128,6 +129,10 @@ export async function runAnalysis(input: AnalysisInput, ctx: { companyId: string
   const lessons = (
     await query<{ rule: string }>("select rule from lessons where company_id = $1 and active order by created_at desc limit 40", [ctx.companyId]).catch(() => [])
   ).map((l) => l.rule.replace(/\s+/g, " ").slice(0, 600));
+  const similar = await similarForPrompt(ctx.companyId, lot).catch((error: unknown) => {
+    console.error("[similar]", error);
+    return null;
+  });
 
   const content: Anthropic.ContentBlockParam[] = [{ type: "text", text: buildLotText({ lot, images, pricing }, ctx.market) }];
   images.forEach((img, i) => {
@@ -152,6 +157,7 @@ export async function runAnalysis(input: AnalysisInput, ctx: { companyId: string
   } else if (!vinHistory) {
     content.push({ type: "text", text: "No vehicle history report is attached." });
   }
+  if (similar) content.push({ type: "text", text: similar });
   content.push({ type: "text", text: "Assess this lot from the photos, details and any history report above." });
 
   let message: Anthropic.Message;
