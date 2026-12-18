@@ -4,6 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Notice, PageHeader, PageLoader } from "@/components/ui";
 import { BillingSummary } from "@/components/billing/BillingSummary";
+import { CarBills } from "@/components/billing/CarBills";
+import { ReferralCard } from "@/components/billing/ReferralCard";
 import { CheckoutDialog, type CheckoutRequest } from "@/components/billing/CheckoutDialog";
 import { OrdersTable } from "@/components/billing/OrdersTable";
 import { PackList } from "@/components/billing/PackList";
@@ -70,12 +72,19 @@ function BillingView() {
         </div>
       )}
       <BillingSummary status={data.status} />
+      {data.discount && data.status.mode !== "cars" && data.status.mode !== "contract" && (
+        <Notice tone="good" title={t("Знижка за рекомендацією")}>
+          {t("Перший оплачений місяць тарифу — зі знижкою {v0} %. Вона вже врахована в цінах нижче.", { v0: data.discount.pct })}
+        </Notice>
+      )}
+      {data.status.mode === "cars" && <CarBills bills={data.bills} onBuy={setCheckout} />}
       {data.status.mode !== "contract" && (
         <>
-          <PlanPicker data={data} onBuy={setCheckout} />
+          {data.status.mode !== "cars" && <PlanPicker data={data} onBuy={setCheckout} />}
           <PackList data={data} onBuy={setCheckout} />
         </>
       )}
+      {data.referral && <ReferralCard data={data.referral} />}
       <section className="card p-5" aria-labelledby="orders-title">
         <h2 id="orders-title" className="mb-3 font-display text-lg font-extrabold">
           {t("Історія платежів")}

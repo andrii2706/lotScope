@@ -5,7 +5,8 @@ import { Notice, PageHeader, Segmented, PageLoader } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { userMessage } from "@/lib/shared/errors";
 import type { AdminOverview } from "@/types/admin";
-import { CreateCompany } from "@/components/admin/CreateCompany";
+import { CreateCompany, type CompanyDraft } from "@/components/admin/CreateCompany";
+import { PartnersPanel } from "@/components/admin/PartnersPanel";
 import { DemoCompany } from "@/components/admin/DemoCompany";
 import { CompanyTable } from "@/components/admin/CompanyTable";
 import { AdminLog } from "@/components/admin/AdminLog";
@@ -15,10 +16,18 @@ import { BillingOrders } from "@/components/admin/BillingOrders";
 import { LeadsTable } from "@/components/admin/LeadsTable";
 import { t } from "@/lib/shared/i18n";
 
-type Tab = "teams" | "personal" | "prices" | "orders" | "leads" | "accuracy" | "log";
+type Tab = "teams" | "personal" | "prices" | "orders" | "leads" | "partners" | "accuracy" | "log";
+
+const TABS: Tab[] = ["teams", "personal", "prices", "orders", "leads", "partners", "accuracy", "log"];
+
+const tabFromUrl = (): Tab => {
+  const v = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("tab");
+  return TABS.find((x) => x === v) ?? "teams";
+};
 
 export default function AdminPage() {
-  const [tab, setTab] = useState<Tab>("teams");
+  const [tab, setTab] = useState<Tab>(tabFromUrl);
+  const [draft, setDraft] = useState<(CompanyDraft & { key: number }) | null>(null);
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
@@ -83,7 +92,7 @@ export default function AdminPage() {
       </section>
 
       <Segmented
-        className="mb-5 max-w-4xl"
+        className="mb-5 max-w-5xl"
         label={t("Розділ")}
         value={tab}
         onChange={setTab}
@@ -93,17 +102,26 @@ export default function AdminPage() {
           { value: "prices", label: t("Ціни") },
           { value: "orders", label: t("Рахунки") },
           { value: "leads", label: t("Ліди") },
+          { value: "partners", label: t("Партнери") },
           { value: "accuracy", label: t("Точність") },
           { value: "log", label: t("Журнал") },
         ]}
       />
 
-      {tab === "teams" && <CreateCompany onCreate={post} />}
+      {tab === "teams" && <CreateCompany key={draft?.key ?? 0} onCreate={post} draft={draft} />}
       {tab === "teams" && <DemoCompany onCreate={post} />}
       {(tab === "teams" || tab === "personal") && <CompanyTable companies={data.companies} kind={tab} />}
       {tab === "prices" && <BillingSettings />}
       {tab === "orders" && <BillingOrders />}
-      {tab === "leads" && <LeadsTable />}
+      {tab === "leads" && (
+        <LeadsTable
+          onCreate={(l) => {
+            setDraft({ key: Date.now(), name: l.company || l.name, email: l.contact.includes("@") ? l.contact : "", source: l.origin });
+            setTab("teams");
+          }}
+        />
+      )}
+      {tab === "partners" && <PartnersPanel />}
       {tab === "accuracy" && <AccuracyBenchmark />}
       {tab === "log" && <AdminLog />}
     </div>

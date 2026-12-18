@@ -42,6 +42,8 @@ import { photoCheckRows } from "@/lib/shared/odometer";
 import { t, localeOf, fmtNum } from "@/lib/shared/i18n";
 import { SimilarCases } from "@/components/report/SimilarCases";
 import { useSimilar } from "@/lib/client/similar";
+import { RecommendedShops } from "@/components/report/RecommendedShops";
+import { useReportShops } from "@/lib/client/shops";
 
 export default function ReportPage() {
   const { id } = useParams<{ id: string }>();
@@ -54,6 +56,7 @@ export default function ReportPage() {
   const canExpert = useCan("expert");
   const canAnalyze = useCan("analyze");
   const canClients = useCan("clients");
+  const canSettings = useCan("settings");
   const [draft, setDraft] = useState<CostOverrides | null>(null);
   const [savedNote, setSavedNote] = useState(false);
   const editRef = useRef<HTMLElement>(null);
@@ -74,6 +77,7 @@ export default function ReportPage() {
   const report = reports.find((r) => r.id === id);
   useCrumbTitle(report ? lotTitle(report.lot) : null);
   const similar = useSimilar(id, Boolean(report && report.saved !== false && !report.id.startsWith("tmp-") && !report.status && !report.demo));
+  const shops = useReportShops(id, Boolean(report && report.saved !== false && !report.id.startsWith("tmp-") && !report.status && !report.demo));
 
   if (!hydrated) return <PageLoader label={t("Завантажую звіт…")} />;
   if (!report) {
@@ -660,6 +664,25 @@ export default function ReportPage() {
               />
             )}
 
+            {shops.data && (
+              <RecommendedShops
+                data={shops.data}
+                money={cost}
+                reportId={report.id}
+                car={lotTitle(lot)}
+                forClient={forClient}
+                canSend={canPdf}
+                canApply={canEditAmounts}
+                canSettings={canSettings}
+                onChanged={shops.reload}
+                onApply={(minUsd, maxUsd) => {
+                  setSavedNote(false);
+                  setDraft({ ...(draft ?? overrides), repairMinUsd: minUsd, repairMaxUsd: maxUsd });
+                  scrollTo(editRef, true);
+                }}
+              />
+            )}
+
             <Block id="cost-summary" title={t("З чого складається ціна")}>
               <div className="card p-5 sm:p-6">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -805,6 +828,7 @@ export default function ReportPage() {
         locked={locked && !canOverride}
         poweredBy={me.status === "ready" && me.user?.poweredBy !== false ? (me.user?.refCode ?? "") : null}
         similar={similar}
+        shops={shops.data}
       />
     </>
   );

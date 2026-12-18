@@ -123,3 +123,51 @@ test("managers and team leads take paid seats", () => {
   assert.equal(takesSeat("admin"), false);
   assert.equal(takesSeat("expert"), false);
 });
+
+test("referral discount is half of one month and never above the order", async () => {
+  const { referralDiscount } = await import("../src/lib/shared/billing.ts");
+  assert.equal(referralDiscount(147, 50, 147), 73.5);
+  assert.equal(referralDiscount(147, 50, 1587.6), 73.5);
+  assert.equal(referralDiscount(147, 50, 40), 40);
+  assert.equal(referralDiscount(147, 0, 147), 0);
+});
+
+test("commission counts only inside the referral window", async () => {
+  const { commissionOf, withinReferral } = await import("../src/lib/shared/billing.ts");
+  assert.equal(commissionOf(147, 20), 29.4);
+  assert.equal(commissionOf(147, 0), 0);
+  assert.equal(withinReferral("2026-01-10T00:00:00Z", 12, new Date("2026-12-31T00:00:00Z")), true);
+  assert.equal(withinReferral("2026-01-10T00:00:00Z", 12, new Date("2027-01-11T00:00:00Z")), false);
+  assert.equal(withinReferral("2026-01-10T00:00:00Z", 12, new Date("2026-01-09T00:00:00Z")), false);
+  assert.equal(withinReferral("bad", 12, now), false);
+});
+
+test("a gift month extends an active plan from its end and an expired one from today", async () => {
+  const { extendBy } = await import("../src/lib/shared/billing.ts");
+  const live = normalizeSubscription({ mode: "plan", planId: "team", seats: 2, period: "month", anchor: "2026-12-01T00:00:00Z", until: "2027-01-01T00:00:00Z" });
+  assert.equal(extendBy(live, 1, now)?.until?.slice(0, 10), "2027-02-01");
+  const ended = { ...live, until: "2026-11-01T00:00:00Z" };
+  assert.equal(extendBy(ended, 1, now)?.until?.slice(0, 10), "2027-01-17");
+  assert.equal(extendBy(normalizeSubscription(null), 1, now), null);
+});
+
+test("car bills cover past months from the start, at most three at a time", async () => {
+  const { monthsToBill, previousMonth } = await import("../src/lib/shared/billing.ts");
+  assert.equal(previousMonth("2027-01"), "2026-12");
+  assert.deepEqual(monthsToBill("2026-12", "2026-12", new Set()), []);
+  assert.deepEqual(monthsToBill("2026-11", "2027-01", new Set()), ["2026-11", "2026-12"]);
+  assert.deepEqual(monthsToBill("2026-11", "2027-01", new Set(["2026-11"])), ["2026-12"]);
+  assert.equal(monthsToBill("2025-01", "2027-01", new Set()).length, 3);
+  assert.deepEqual(monthsToBill("junk", "2027-01", new Set()), []);
+});
+
+test("per-car companies are blocked by an overdue bill or the monthly cap", () => {
+  const cars = normalizeSubscription({ mode: "cars", cap: 400, anchor: "2026-12-01T00:00:00Z" });
+  assert.equal(cars.mode, "cars");
+  assert.equal(cars.cap, 400);
+  assert.equal(blockReason(cars, now, 10, 0), null);
+  assert.equal(blockReason(cars, now, 10, 0, true), "unpaid");
+  assert.equal(blockReason(cars, now, 0, 0), "empty");
+  assert.equal(usageSource(cars, now, 0, 5), "pack");
+  assert.equal(usageSource(cars, now, 10, 5, true), null);
+});

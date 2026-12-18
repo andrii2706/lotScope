@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { Building2, Download } from "lucide-react";
 import { Loader, Notice } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { userMessage } from "@/lib/shared/errors";
 import { fmtDate, fmtInt, t } from "@/lib/shared/i18n";
-import type { LeadsData } from "@/types/guest";
+import type { Lead, LeadsData } from "@/types/guest";
 
-export function LeadsTable() {
+const KIND_LABEL = (kind: Lead["kind"]) => (kind === "paid" ? t("Купив повний звіт") : kind === "access" ? t("Заявка на доступ") : t("Демо для компанії"));
+const KIND_TONE: Record<Lead["kind"], string> = { paid: "bg-good/15 text-good", access: "bg-primary/15 text-primary", demo: "bg-info/15 text-info" };
+
+export function LeadsTable({ onCreate }: { onCreate?: (lead: Lead) => void }) {
   const [data, setData] = useState<LeadsData | null>(null);
   const [error, setError] = useState("");
 
@@ -47,13 +50,13 @@ export function LeadsTable() {
       </div>
       <section className="card p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-extrabold">{t("Ліди з Telegram")}</h2>
+          <h2 className="font-display text-lg font-extrabold">{t("Ліди")}</h2>
           <a href="/api/admin/leads?format=csv" className="btn btn-sm btn-ghost">
             <Download /> CSV
           </a>
         </div>
         {data.leads.length === 0 ? (
-          <p className="text-sm text-muted">{t("Лідів ще немає. Вони з'являються, коли гість натискає «Демо для компанії» або платить за повний звіт.")}</p>
+          <p className="text-sm text-muted">{t("Лідів ще немає. Вони з'являються, коли гість у Telegram натискає «Демо для компанії» чи платить за повний звіт, або коли компанія залишає заявку на сторінці входу.")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="table table-sm">
@@ -65,6 +68,7 @@ export function LeadsTable() {
                   <th>{t("Що хоче")}</th>
                   <th>{t("Звітів")}</th>
                   <th>{t("Звідки")}</th>
+                  {onCreate && <th />}
                 </tr>
               </thead>
               <tbody>
@@ -72,15 +76,25 @@ export function LeadsTable() {
                   <tr key={l.id}>
                     <td className="whitespace-nowrap">{fmtDate(l.createdAt)}</td>
                     <td>
+                      {l.company && <span className="block font-semibold">{l.company}</span>}
                       {l.name || "—"}
                       {l.username && <span className="block text-xs text-muted">@{l.username}</span>}
                     </td>
                     <td>{l.contact || "—"}</td>
                     <td>
-                      <span className={`badge badge-sm ${l.kind === "paid" ? "bg-good/15 text-good" : "bg-info/15 text-info"}`}>{l.kind === "paid" ? t("Купив повний звіт") : t("Демо для компанії")}</span>
+                      <span className={`badge badge-sm ${KIND_TONE[l.kind]}`}>{KIND_LABEL(l.kind)}</span>
                     </td>
                     <td>{fmtInt(l.reports)}</td>
                     <td>{l.ref || "—"}</td>
+                    {onCreate && (
+                      <td>
+                        {l.kind !== "paid" && (
+                          <button type="button" className="btn btn-ghost btn-xs" onClick={() => onCreate(l)}>
+                            <Building2 /> {t("Створити компанію")}
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

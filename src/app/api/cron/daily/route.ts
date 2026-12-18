@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { morningDigest, weeklyReport } from "@/lib/server/digest";
 import { refreshAllMatches } from "@/lib/server/matches";
 import { cleanupGuestReports } from "@/lib/server/guest";
+import { createCarBills } from "@/lib/server/carBills";
 
 export const maxDuration = 300;
 
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
       result[name] = { error: true };
     }
   };
+  await step("cars", () => createCarBills());
   await step("matches", () => refreshAllMatches());
   await step("digest", () => morningDigest());
   await step("guests", () => cleanupGuestReports());

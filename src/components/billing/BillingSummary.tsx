@@ -1,11 +1,19 @@
 "use client";
 
 import { Check, CircleAlert, Clock } from "lucide-react";
-import { PERIOD_LABEL } from "@/lib/shared/billing";
+import { money } from "@/components/billing/BillingParts";
+import { PERIOD_LABEL, monthLabel } from "@/lib/shared/billing";
 import { fmtDate, fmtInt, t } from "@/lib/shared/i18n";
 import type { BillingStatus } from "@/types/billing";
 
 function StatusPill({ status }: { status: BillingStatus }) {
+  if (status.blocked === "unpaid") {
+    return (
+      <span className="badge badge-soft badge-error gap-1 font-bold">
+        <CircleAlert /> {t("Рахунок прострочено")}
+      </span>
+    );
+  }
   if (status.mode === "contract" || (status.active && !status.expiring)) {
     return (
       <span className="badge badge-soft badge-success gap-1 font-bold">
@@ -42,6 +50,13 @@ export function BillingSummary({ status }: { status: BillingStatus }) {
             <p className="font-display text-2xl font-extrabold">{t("Договір")}</p>
             <p className="text-sm text-muted">{t("Компанія працює за договором: аналізи без обмежень, оплата поза застосунком.")}</p>
           </>
+        ) : status.mode === "cars" && status.cars ? (
+          <>
+            <p className="font-display text-2xl font-extrabold">{t("Оплата за авто · {v0} за куплене авто", { v0: money(status.cars.unit, status.cars.currency) })}</p>
+            <p className="text-sm text-muted">
+              {t("Куплено авто за {v0}: {v1} · {v2}. Рахунок прийде 1-го числа наступного місяця.", { v0: monthLabel(status.cars.month), v1: status.cars.count, v2: money(status.cars.count * status.cars.unit, status.cars.currency) })}
+            </p>
+          </>
         ) : status.mode === "none" ? (
           <>
             <p className="font-display text-2xl font-extrabold">{t("Тариф не обрано")}</p>
@@ -65,7 +80,7 @@ export function BillingSummary({ status }: { status: BillingStatus }) {
             <progress className="progress progress-primary w-full" value={share} max={100} aria-label={t("Використано аналізів")} />
           )}
           <p className="text-sm text-muted">
-            {t("У пакетах: {v0}, вони не згорають.", { v0: fmtInt(u.pack) })} {status.active && u.allowance > 0 ? t("Нові аналізи тарифу — {v0}.", { v0: fmtDate(u.cycleEnd) }) : ""}
+            {t("У пакетах: {v0}, вони не згорають.", { v0: fmtInt(u.pack) })} {status.active && u.allowance > 0 ? (status.mode === "cars" ? t("Ліміт оновиться {v0}.", { v0: fmtDate(u.cycleEnd) }) : t("Нові аналізи тарифу — {v0}.", { v0: fmtDate(u.cycleEnd) })) : ""}
           </p>
         </section>
       )}

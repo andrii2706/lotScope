@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button, Segmented } from "@/components/ui";
 import { money } from "@/components/billing/BillingParts";
-import { MAX_SEATS, planPrice } from "@/lib/shared/billing";
+import { MAX_SEATS, planPrice, referralDiscount, round2 } from "@/lib/shared/billing";
 import { fmtInt, t } from "@/lib/shared/i18n";
 import type { BillingPageData, BillingPeriod } from "@/types/billing";
 import type { CheckoutRequest } from "./CheckoutDialog";
@@ -46,7 +46,9 @@ export function PlanPicker({ data, onBuy }: { data: BillingPageData; onBuy: (r: 
         {data.plans.map((p) => {
           const unit = data.currency === "PLN" ? p.pln : p.usd;
           const mine = current?.id === p.id;
-          const total = planPrice(p, seats, period, data.yearlyDiscountPct, data.currency);
+          const full = planPrice(p, seats, period, data.yearlyDiscountPct, data.currency);
+          const off = referralDiscount(planPrice(p, seats, "month", 0, data.currency), data.discount?.pct ?? 0, full);
+          const total = round2(full - off);
           return (
             <div key={p.id} className={`flex flex-col gap-2 rounded-2xl border p-4 ${mine ? "border-primary ring-1 ring-primary" : "border-base-300"}`}>
               <p className="flex items-center justify-between font-bold">
@@ -59,6 +61,7 @@ export function PlanPicker({ data, onBuy }: { data: BillingPageData; onBuy: (r: 
               <p className="text-[13px] text-muted">
                 {t("{v0} аналізів на менеджера на місяць.", { v0: fmtInt(p.analyses) })} {p.note}
               </p>
+              {off > 0 && <p className="text-[13px] font-semibold text-good">{t("Знижка за рекомендацією: −{v0}", { v0: money(off, data.currency) })}</p>}
               <Button
                 variant={mine ? "primary" : "secondary"}
                 className="mt-auto"

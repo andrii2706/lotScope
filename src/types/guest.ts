@@ -5,9 +5,11 @@ export interface Lead {
   name: string;
   contact: string;
   ref: string;
-  kind: "demo" | "paid";
+  kind: "demo" | "paid" | "access";
   reports: number;
   createdAt: string;
+  company: string;
+  origin: string;
 }
 
 export interface GuestStats {

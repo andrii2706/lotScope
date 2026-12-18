@@ -1,8 +1,9 @@
 "use client";
 
 import { confirmDialog, Button, Card, Field, NumberInput, PageHeader, Segmented, PageLoader } from "@/components/ui";
-import { CircleCheck, Crosshair, Globe, Landmark, MessageSquareText, Palette, RotateCcw, ShieldCheck, Target, Truck, Upload, Wrench } from "lucide-react";
+import { CircleCheck, Crosshair, Globe, Landmark, MessageSquareText, Palette, RotateCcw, ShieldCheck, Store, Target, Truck, Upload, Wrench } from "lucide-react";
 import { TemplatesEditor } from "@/components/settings/TemplatesEditor";
+import { ShopsSettings } from "@/components/shops/ShopsSettings";
 import { useRef, useState, type CSSProperties } from "react";
 import { ACCENTS, REGION_ROWS, SETTINGS_SECTIONS } from "@/config/settings";
 import { accentInk, accentText } from "@/lib/shared/color";
@@ -313,6 +314,10 @@ export default function SettingsPage() {
                 ]}
               />
             </div>
+          </Card>
+
+          <Card id="shops" icon={<Store className="size-5" />} title={t("СТО-партнери")} hint={t("СТО, з якими працює ваша компанія. Звіт радить ті, що підходять до пошкоджень. Бачать лише люди вашої компанії.")}>
+            <ShopsSettings currency={pl ? "zł" : "$"} />
           </Card>
 
           {pl ? (

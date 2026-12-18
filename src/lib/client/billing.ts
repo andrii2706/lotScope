@@ -12,6 +12,7 @@ export interface BillingStatusLite {
   until: string | null;
   left: number | null;
   pack: number | null;
+  due: { month: string; dueAt: string; amount: number } | null;
 }
 
 export function useBillingStatus(enabled = true): BillingStatusLite | null {

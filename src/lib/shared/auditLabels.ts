@@ -18,6 +18,11 @@ export const ACTION_LABEL: Record<string, string> = L({
   review_approve: "Оцінку погоджено експертом",
   review_cancel: "Запит на погодження скасовано",
   review_override: "Звіт віддано клієнту без погодження",
+  shop_add: "Додано СТО",
+  shop_edit: "СТО змінено",
+  shop_delete: "СТО видалено",
+  shop_request: "Звіт надіслано в СТО",
+  shop_quote: "СТО надіслало ціну ремонту",
   lesson: "Поправка експерта",
   invite_create: "Створено запрошення",
   invite_cancel: "Запрошення скасовано",
@@ -75,6 +80,14 @@ export const ACTION_LABEL: Record<string, string> = L({
   guest_report: "Гостьовий звіт у Telegram",
   guest_lead: "Новий лід з Telegram",
   guest_refund: "Потрібно повернути оплату гостю",
+  billing_problem: "Платіж потребує перевірки",
+  cars_bill: "Рахунок за куплені авто",
+  referral_bonus: "Подарунок за рекомендацію",
+  access_request: "Заявка на доступ",
+  partner_terms: "Змінено умови рефералки",
+  partner_save: "Збережено партнера",
+  partner_payout: "Позначено виплату партнеру",
+  company_referral: "Змінено, звідки прийшла компанія",
 });
 
 export const AUDIT_GROUPS = ["clients", "reports", "team", "access", "settings"] as const;
@@ -90,7 +103,7 @@ export const AUDIT_GROUP_LABEL: Record<AuditGroup, string> = L({
 
 export function auditGroupOf(action: string): AuditGroup {
   if (action.startsWith("client_") || action === "report_client") return "clients";
-  if (action.startsWith("report_") || action.startsWith("analyze") || action === "unlock" || action === "parts_search" || action === "lesson" || action.startsWith("review_")) return "reports";
+  if (action.startsWith("report_") || action.startsWith("analyze") || action === "unlock" || action === "parts_search" || action === "lesson" || action.startsWith("review_") || action === "shop_request" || action === "shop_quote") return "reports";
   if (action.startsWith("invite_") || action.startsWith("user_") || action.startsWith("team_") || action === "goals") return "team";
   if (action.startsWith("login") || action.startsWith("password") || action === "logout" || action === "telegram_link") return "access";
   return "settings";
