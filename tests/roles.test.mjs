@@ -33,7 +33,9 @@ test("маршрути та домашні сторінки", () => {
   assert.equal(routePermission("/"), "analyze");
   assert.equal(routePermission("/report/abc"), "reports");
   assert.equal(routePermission("/admin/company/1"), "console");
-  assert.equal(routePermission("/billing"), null);
+  assert.equal(routePermission("/billing"), "billing");
+  assert.equal(routePermission("/billing/invoice/ls1"), "reports");
+  assert.equal(routePermission("/g/abc"), null);
   assert.equal(homeFor("superadmin"), "/admin");
   assert.equal(homeFor("admin"), "/activity");
   assert.equal(homeFor("expert"), "/expert");
@@ -46,4 +48,10 @@ test("запрошення: адмін кличе керівника, керів
   assert.deepEqual(INVITABLE_BY_LEAD, ["manager"]);
   assert.ok(INVITABLE_BY_ADMIN.includes("lead"));
   assert.ok(!INVITABLE_BY_SUPERADMIN.includes("lead"));
+});
+
+test("точність оцінок бачать лише адмін компанії й керівник команди", () => {
+  assert.equal(routePermission("/accuracy"), "accuracy");
+  for (const r of ["admin", "lead"]) assert.ok(can(as(r), "accuracy"), r);
+  for (const r of ["manager", "expert", "user", "superadmin"]) assert.equal(can(as(r), "accuracy"), false, r);
 });

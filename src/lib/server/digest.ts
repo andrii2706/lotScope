@@ -1,6 +1,7 @@
 import { query } from "./db.ts";
 import { listEmail, mailConfigured, sendMail } from "./mail.ts";
 import { sendPush } from "./push.ts";
+import { awaitingActual } from "./accuracy.ts";
 import { dueItems, endOfDayIn, tzOf, unseenMatches } from "./reminders.ts";
 import { escapeHtml, sendMessage } from "./telegram.ts";
 import { normalizePrefs } from "../shared/prefs.ts";
@@ -40,20 +41,25 @@ export async function morningDigest(): Promise<{ users: number; sent: number }> 
     const items = await dueItems(u.id, endOfDayIn(tz), 20);
     const matches = await unseenMatches(u.id);
     const unapproved = await staleReviews(u.id);
-    if (!items.length && !matches && !unapproved) continue;
+    const awaiting = await awaitingActual(u.company_id, { userId: u.id }, 10);
+    if (!items.length && !matches && !unapproved && !awaiting.length) continue;
     const lang = langOf(u.market);
     await withLang(lang, async () => {
       const now = Date.now();
       const lines = items.map((i) => `${Date.parse(i.nextAt) < now ? t("прострочено") : fmtTime(i.nextAt, { hour: "2-digit", minute: "2-digit", timeZone: tz })} · ${i.clientName}: ${i.nextStep || t("наступний крок")}`);
       if (matches) lines.push(t("Нових лотів під запити клієнтів: {v0}", { v0: matches }));
       if (unapproved) lines.push(t("Звітів без погодження понад 24 год: {v0}", { v0: unapproved }));
-      const title = items.length ? t("Кроків по клієнтах на сьогодні: {v0}", { v0: items.length }) : matches ? t("Нові лоти під запити клієнтів") : t("Звіти чекають погодження експерта");
+      for (const a of awaiting) lines.push(t("Внесіть фактичний ремонт: {v0} (куплено {v1} дн. тому)", { v0: a.title, v1: a.days }));
+      const title = items.length ? t("Кроків по клієнтах на сьогодні: {v0}", { v0: items.length }) : matches ? t("Нові лоти під запити клієнтів") : unapproved ? t("Звіти чекають погодження експерта") : t("Внесіть фактичну вартість ремонту");
       const toClients = Boolean(items.length || matches);
-      const link = `${appUrl()}${toClients ? "/clients" : "/history"}`;
+      const path = toClients ? "/clients" : unapproved ? "/history" : `/report/${awaiting[0]?.reportId ?? ""}`;
+      const link = `${appUrl()}${path}`;
+      const intro = toClients ? t("Доброго ранку, {v0}! Ось що заплановано на сьогодні.", { v0: u.name }) : unapproved ? t("Доброго ранку, {v0}! Ці звіти досі чекають погодження експерта.", { v0: u.name }) : t("Доброго ранку, {v0}! Внесіть, скільки насправді коштував ремонт цих авто.", { v0: u.name });
+      const button = toClients ? t("Відкрити клієнтів") : unapproved ? t("Відкрити звіти") : t("Відкрити звіт");
       const jobs: Promise<unknown>[] = [];
-      if (mailConfigured() && u.email) jobs.push(sendMail({ to: u.email, ...listEmail({ lang, subject: `LotScope: ${title}`, intro: toClients ? t("Доброго ранку, {v0}! Ось що заплановано на сьогодні.", { v0: u.name }) : t("Доброго ранку, {v0}! Ці звіти досі чекають погодження експерта.", { v0: u.name }), items: lines, button: toClients ? t("Відкрити клієнтів") : t("Відкрити звіти"), link }) }));
+      if (mailConfigured() && u.email) jobs.push(sendMail({ to: u.email, ...listEmail({ lang, subject: `LotScope: ${title}`, intro, items: lines, button, link }) }));
       if (prefs.notify.telegram && u.telegram_id) jobs.push(sendMessage(u.telegram_id, `<b>${escapeHtml(title)}</b>\n${lines.map((l) => `• ${escapeHtml(l)}`).join("\n")}`));
-      if (prefs.notify.push) jobs.push(sendPush(u.id, { title, body: lines.slice(0, 3).join("\n"), url: toClients ? "/clients" : "/history" }));
+      if (prefs.notify.push) jobs.push(sendPush(u.id, { title, body: lines.slice(0, 3).join("\n"), url: path }));
       await Promise.allSettled(jobs);
     });
     sent += 1;

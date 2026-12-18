@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { morningDigest, weeklyReport } from "@/lib/server/digest";
 import { refreshAllMatches } from "@/lib/server/matches";
+import { cleanupGuestReports } from "@/lib/server/guest";
 
 export const maxDuration = 300;
 
@@ -30,6 +31,7 @@ export async function GET(request: Request) {
   };
   await step("matches", () => refreshAllMatches());
   await step("digest", () => morningDigest());
+  await step("guests", () => cleanupGuestReports());
   if (kyivWeekday() === "Mon" || only === "weekly") await step("weekly", () => weeklyReport());
   return Response.json({ ok: true, ...result });
 }

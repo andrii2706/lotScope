@@ -1,4 +1,5 @@
 import type { AuctionName, Comparables } from "@/types/auction";
+import type { FullCost } from "@/types/guest";
 import type { PartsSearch } from "@/types/pricing";
 import type { VinHistory } from "@/types/vin";
 
@@ -139,6 +140,7 @@ export interface Settings {
   theme: ThemeChoice;
   expertName: string;
   requireApproval: boolean;
+  shareAccuracy: boolean;
 
   eurUsd: number;
   usdUah: number;
@@ -244,6 +246,7 @@ export interface Report {
   error?: string;
   share?: { token: string; views: number; viewedAt: string | null } | null;
   actualRepair?: ActualRepair | null;
+  boughtAt?: string | null;
   review?: ReportReview | null;
 }
 
@@ -371,4 +374,5 @@ export interface PublicReport {
     savingsUsd: number;
     savingsPct: number;
   };
+  full?: FullCost;
 }

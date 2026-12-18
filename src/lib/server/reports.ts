@@ -24,6 +24,7 @@ export function rowToReport(r: ReportRow): Report {
     authorName: r.author ?? undefined,
     clientId: r.client_id ?? null,
     clientName: r.client_name ?? null,
+    boughtAt: r.bought_at ?? null,
     share: r.share_token ? { token: r.share_token, views: r.share_views ?? 0, viewedAt: r.share_viewed_at ? r.share_viewed_at.toISOString() : null } : null,
     saved: true,
   };

@@ -5,6 +5,7 @@ import { fail, text } from "@/lib/server/http";
 import { route } from "@/lib/server/route";
 import { AnalysisError, parseAnalysisInput } from "@/lib/server/analysis";
 import { runJob } from "@/lib/server/jobs";
+import { BLOCK_MESSAGE, reserveAnalysis } from "@/lib/server/billing";
 import type { AnalyzeRequest } from "@/types/report";
 
 export const maxDuration = 180;
@@ -40,12 +41,18 @@ async function handlePOST(request: Request) {
     throw error;
   }
   const payload = { lot: body?.lot, images: body?.images, history: body?.history, vinHistory: body?.vinHistory, pricing: body?.pricing };
+  const seat = process.env.ANTHROPIC_API_KEY ? await reserveAnalysis(user) : { blocked: false, usageId: null };
+  const status = seat.blocked ? "failed" : "pending";
   await query(
-    `insert into analysis_jobs (report_id, company_id, user_id, payload) values ($1, $2, $3, $4::jsonb)
-     on conflict (report_id) do update set payload = excluded.payload, status = 'pending', error = '', updated_at = now()`,
-    [reportId, user.companyId, user.id, JSON.stringify(payload)],
+    `insert into analysis_jobs (report_id, company_id, user_id, payload, status, error) values ($1, $2, $3, $4::jsonb, $5, $6)
+     on conflict (report_id) do update set payload = excluded.payload, status = excluded.status, error = excluded.error, updated_at = now()`,
+    [reportId, user.companyId, user.id, JSON.stringify(payload), status, seat.blocked ? BLOCK_MESSAGE : ""],
   );
-  after(() => runJob(reportId));
+  if (seat.blocked) {
+    await query(`update reports set body = body || jsonb_build_object('status', 'failed', 'error', $2::text) where id = $1`, [reportId, BLOCK_MESSAGE]);
+    return Response.json({ error: BLOCK_MESSAGE, code: "billing" }, { status: 402 });
+  }
+  after(() => runJob(reportId, seat.usageId));
   return Response.json({ ok: true, reportId });
 }
 

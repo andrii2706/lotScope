@@ -20,6 +20,7 @@ async function handleGET() {
   if (user instanceof Response) return user;
   const rows = await query<ReportRow>(
     `select r.id, r.user_id, u.name as author, r.body, r.created_at, r.client_id, cl.name as client_name, r.share_token, r.share_views, r.share_viewed_at,
+            case when cl.outcome->>'kind' = 'bought' and cl.outcome->>'reportId' = r.id then cl.outcome->>'at' end as bought_at,
             (select count(*) from report_photos p where p.report_id = r.id)::int as photos
        from reports r left join users u on u.id = r.user_id left join clients cl on cl.id = r.client_id
       where r.company_id = $1 and ${reportScopeSql("r", 2)}

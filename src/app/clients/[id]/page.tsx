@@ -22,6 +22,12 @@ import { askOutcome, needsOutcome } from "@/lib/client/outcome";
 import { ContactBadge } from "@/components/clients/ContactBadge";
 import { useReports } from "@/lib/client/store";
 import { StatusPill } from "@/components/clients/StatusPill";
+import { JourneyCard } from "@/components/portal/JourneyCard";
+import { OffersCard } from "@/components/portal/OffersCard";
+import { PortalCard } from "@/components/portal/PortalCard";
+import { getPortal } from "@/lib/client/portal";
+import { PORTAL_STATUSES_WITH_JOURNEY } from "@/lib/shared/portal";
+import type { PortalState } from "@/types/portal";
 import { deleteClient, getClient, linkReport, setNextDone, updateClient } from "@/lib/client/clients";
 import { CHANNEL_LABEL, CLIENT_STATUSES, STATUS_LABEL, contactLinks, searchHrefFromWish, wishSummary } from "@/lib/shared/clients";
 import { userMessage } from "@/lib/shared/errors";
@@ -41,11 +47,15 @@ export default function ClientPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [attach, setAttach] = useState("");
+  const [portal, setPortal] = useState<PortalState | null>(null);
   useCrumbTitle(data?.client.name);
 
   const load = useCallback(async () => {
     try {
       setData(await getClient(id));
+      getPortal(id)
+        .then((p) => setPortal(p.portal))
+        .catch(() => undefined);
       setError("");
     } catch (e) {
       setError(userMessage(e));
@@ -57,6 +67,9 @@ export default function ClientPage() {
     getClient(id)
       .then((d) => alive && setData(d))
       .catch((e: unknown) => alive && setError(userMessage(e)));
+    getPortal(id)
+      .then((p) => alive && setPortal(p.portal))
+      .catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -338,6 +351,9 @@ export default function ClientPage() {
             )}
           </section>
 
+          {portal && <PortalCard client={c} portal={portal} onChange={setPortal} />}
+          {portal && <OffersCard clientId={c.id} reports={data.reports} portal={portal} onChange={setPortal} />}
+
           <Button
             variant="danger"
             onClick={async () => {
@@ -355,6 +371,7 @@ export default function ClientPage() {
         </div>
 
         <div className="space-y-5">
+          {portal && PORTAL_STATUSES_WITH_JOURNEY.includes(c.status) && <JourneyCard clientId={c.id} portal={portal} onChange={setPortal} />}
           <QuickMarks client={c} onSaved={() => void load()} />
           <MessageCard client={c} />
           <ClientMatches clientId={c.id} hasWish={Boolean(c.wish.cars.trim())} />

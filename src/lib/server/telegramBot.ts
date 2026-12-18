@@ -3,7 +3,10 @@ import { audit, clientAudit } from "./audit.ts";
 import { newId, userById } from "./auth.ts";
 import { clientScope, clientScopeParams, clientScopeSql, findClient } from "./clients.ts";
 import { query, tx } from "./db.ts";
+import { isPortalCode, linkPortalTelegram, portalChatMarket, unlinkPortalTelegram } from "./portal.ts";
 import { dueItems, endOfDayIn, tzOf } from "./reminders.ts";
+import { guestAskLead, guestMessage, guestPay, guestStart, isGuestEnabled, type GuestSender } from "./guest.ts";
+import { guestLang, GUEST_REF_RE } from "../shared/guest.ts";
 import { botUsername, downloadFile, escapeHtml, sendMessage, tg, type InlineButton } from "./telegram.ts";
 import { langOf, t, withLang } from "../shared/i18n.ts";
 import type { CurrentUser } from "@/types/auth";
@@ -16,7 +19,12 @@ const BATCH_MS = 90_000;
 interface TgUser {
   id: number;
   first_name?: string;
+  last_name?: string;
+  username?: string;
+  language_code?: string;
 }
+
+type Defer = (fn: () => Promise<void>) => void;
 
 interface TgMessage {
   message_id: number;
@@ -29,6 +37,7 @@ interface TgMessage {
   forward_sender_name?: string;
   photo?: { file_id: string; file_size?: number }[];
   document?: { file_id: string; file_name?: string; mime_type?: string; file_size?: number };
+  contact?: { phone_number?: string; first_name?: string };
 }
 
 interface TgUpdate {
@@ -102,6 +111,17 @@ async function handleStart(m: TgMessage, code: string) {
   );
 }
 
+async function handlePortalStart(m: TgMessage, code: string) {
+  const linked = await linkPortalTelegram(code, String(m.chat.id));
+  if (!linked) {
+    await sendMessage(m.chat.id, t("Посилання застаріло. Відкрийте кабінет клієнта й натисніть «Отримувати в Telegram» ще раз."));
+    return;
+  }
+  await withLang(langOf(linked.market === "pl" ? "pl" : "ua"), () =>
+    sendMessage(m.chat.id, t("Готово! Сповіщення про ваше авто від «{v0}» приходитимуть сюди.\n\n/stop — вимкнути.", { v0: escapeHtml(linked.company) })),
+  );
+}
+
 async function handleToday(m: TgMessage, user: CurrentUser) {
   const items = await dueItems(user.id, endOfDayIn(tzOf(user.market)), 15);
   const now = Date.now();
@@ -141,9 +161,29 @@ async function handleIncoming(m: TgMessage, user: CurrentUser) {
   await sendMessage(m.chat.id, buttons.length > 1 ? t("До якого клієнта зберегти?") : t("У вас ще немає клієнтів у роботі. Додайте клієнта в LotScope, і перешліть повідомлення ще раз."), buttons.length > 1 ? buttons : undefined);
 }
 
+const senderFrom = (from: TgUser | undefined, chatId: number): GuestSender => ({
+  chatId,
+  username: from?.username ?? "",
+  name: [from?.first_name, from?.last_name].filter(Boolean).join(" "),
+  lang: guestLang(from?.language_code),
+});
+
+async function handleGuestCallback(cb: NonNullable<TgUpdate["callback_query"]>, chatId: number) {
+  const sender = senderFrom(cb.from, chatId);
+  const data = cb.data ?? "";
+  if (data === "gd") {
+    await tg("answerCallbackQuery", { callback_query_id: cb.id });
+    await guestAskLead(sender);
+    return;
+  }
+  const answer = await guestPay(sender, data.slice(3, 40));
+  await tg("answerCallbackQuery", { callback_query_id: cb.id, text: answer });
+}
+
 async function handleCallback(cb: NonNullable<TgUpdate["callback_query"]>) {
-  const user = await linkedUser(cb.from.id);
   const chatId = cb.message?.chat.id ?? cb.from.id;
+  if (cb.data === "gd" || (cb.data ?? "").startsWith("gp:")) return handleGuestCallback(cb, chatId);
+  const user = await linkedUser(cb.from.id);
   const done = (text: string) =>
     Promise.all([
       tg("answerCallbackQuery", { callback_query_id: cb.id }),
@@ -183,15 +223,30 @@ async function handleCallback(cb: NonNullable<TgUpdate["callback_query"]>) {
   });
 }
 
-export async function handleUpdate(update: TgUpdate): Promise<void> {
+export async function handleUpdate(update: TgUpdate, defer: Defer = (fn) => void fn()): Promise<void> {
   if (update.callback_query) return void (await handleCallback(update.callback_query));
   const m = update.message;
   if (!m || m.chat.type !== "private") return;
   const text = (m.text ?? "").trim();
-  const start = /^\/start(?:\s+([A-Za-z0-9_-]{6,40}))?$/.exec(text);
-  if (start?.[1]) return handleStart(m, start[1]);
+  const start = /^\/start(?:\s+([A-Za-z0-9_-]{3,40}))?$/.exec(text);
+  if (start?.[1] && GUEST_REF_RE.test(start[1])) return guestStart(senderFrom(m.from, m.chat.id), start[1]);
+  if (start?.[1]) return isPortalCode(start[1]) ? handlePortalStart(m, start[1]) : handleStart(m, start[1]);
   const user = await linkedUser(m.chat.id);
+  const portalMarket = user ? null : await portalChatMarket(String(m.chat.id));
+  if (portalMarket) {
+    if (text === "/stop") await unlinkPortalTelegram(String(m.chat.id));
+    await withLang(langOf(portalMarket === "pl" ? "pl" : "ua"), () =>
+      sendMessage(m.chat.id, text === "/stop" ? t("Сповіщення про авто вимкнено.") : t("Сюди приходять сповіщення про ваше авто. Із питаннями пишіть менеджеру. /stop — вимкнути сповіщення.")),
+    );
+    return;
+  }
   if (!user) {
+    if (await isGuestEnabled()) {
+      const sender = senderFrom(m.from, m.chat.id);
+      if (text === "/start" || text === "/help") return guestStart(sender, undefined);
+      if (text === "/demo") return guestAskLead(sender);
+      return guestMessage(sender, text || (m.caption ?? ""), m.contact?.phone_number, defer);
+    }
     await sendMessage(m.chat.id, t("Це бот LotScope. Щоб підключити акаунт, відкрийте «Мій профіль» у LotScope і натисніть «Підключити Telegram»."));
     return;
   }

@@ -54,6 +54,9 @@ export const ACTION_LABEL: Record<string, string> = L({
   report_client: "Звіт прив'язано до клієнта",
   client_deal: "Клієнт купив авто",
   client_lost: "Клієнт відмовився",
+  client_portal: "Кабінет клієнта",
+  client_offer: "Ставку надіслано клієнту на погодження",
+  client_journey: "Оновлено шлях авто",
   report_share: "Створено посилання для клієнта",
   report_unshare: "Посилання для клієнта вимкнено",
   report_actual: "Внесено фактичну вартість ремонту",
@@ -61,6 +64,17 @@ export const ACTION_LABEL: Record<string, string> = L({
   telegram_link: "Підключено Telegram",
   goals: "Змінено цілі",
   demo_seed: "Створено демо-компанію",
+  accuracy_export: "Експортовано бенчмарк точності",
+  billing_checkout: "Розпочато оплату",
+  billing_paid: "Платіж зараховано вручну",
+  billing_cancel: "Платіж скасовано",
+  billing_prices: "Змінено ціни",
+  billing_remind: "Нагадування про оплату",
+  company_billing: "Змінено тариф компанії",
+  company_credits: "Додано аналізи компанії",
+  guest_report: "Гостьовий звіт у Telegram",
+  guest_lead: "Новий лід з Telegram",
+  guest_refund: "Потрібно повернути оплату гостю",
 });
 
 export const AUDIT_GROUPS = ["clients", "reports", "team", "access", "settings"] as const;

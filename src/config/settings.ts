@@ -1,4 +1,4 @@
-import { Globe, Landmark, MessageSquareText, Palette, Target, Truck, Wrench, ShieldCheck } from "lucide-react";
+import { Crosshair, Globe, Landmark, MessageSquareText, Palette, Target, Truck, Wrench, ShieldCheck } from "lucide-react";
 import type { NumericSettingKey } from "@/types/report";
 import { L } from "@/lib/shared/i18n";
 
@@ -9,6 +9,7 @@ export const SETTINGS_SECTIONS = L([
   { id: "repair", label: "Ремонт", icon: Wrench },
   { id: "customs", label: "Курси та розмитнення", icon: Landmark },
   { id: "approval", label: "Погодження експертом", icon: ShieldCheck },
+  { id: "benchmark", label: "Дані точності", icon: Crosshair },
   { id: "templates", label: "Шаблони повідомлень", icon: MessageSquareText },
   { id: "goals", label: "Цілі на місяць", icon: Target },
 ]);

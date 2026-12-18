@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Crosshair } from "lucide-react";
+import { ArrowRight, Crosshair } from "lucide-react";
 import { accuracySummary } from "@/lib/shared/accuracy";
 import { usd } from "@/lib/shared/calc";
 import { fmtInt, t } from "@/lib/shared/i18n";
@@ -10,15 +10,22 @@ import type { Report } from "@/types/report";
 const pct = (n: number | null) => (n === null ? "—" : `${Math.round(n)} %`);
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(Math.round(n))} %`;
 
-export function AccuracyPanel({ reports }: { reports: Report[] }) {
+export function AccuracyPanel({ reports, compact = false }: { reports: Report[]; compact?: boolean }) {
   const done = reports.filter((r) => !r.status);
   const live = done.filter((r) => !r.demo);
   const s = accuracySummary(live.length ? live : done);
   return (
     <section className="card mb-6 p-5">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <Crosshair className="size-4 text-muted" /> {t("Точність оцінки ремонту")}
-      </h2>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <Crosshair className="size-4 text-muted" /> {t("Точність оцінки ремонту")}
+        </h2>
+        {compact && (
+          <Link href="/accuracy" className="btn btn-ghost btn-sm">
+            {t("Детальніше")} <ArrowRight className="size-4" />
+          </Link>
+        )}
+      </div>
       {s.count === 0 ? (
         <p className="text-sm text-muted">{t("Поки немає даних. Коли авто відремонтують, внесіть фактичну вартість у звіті (блок «Фактичний ремонт»), і тут з'явиться, наскільки точно оцінюють ШІ та експерт.")}</p>
       ) : (
@@ -44,6 +51,7 @@ export function AccuracyPanel({ reports }: { reports: Report[] }) {
               <dd className="text-xs text-faint">{t("звітів з оцінкою: {v0}", { v0: fmtInt(s.expertCount) })}</dd>
             </div>
           </dl>
+          {!compact && (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
@@ -71,6 +79,7 @@ export function AccuracyPanel({ reports }: { reports: Report[] }) {
               </tbody>
             </table>
           </div>
+          )}
         </>
       )}
     </section>

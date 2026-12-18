@@ -6,7 +6,7 @@ export type ClientOutcome =
 
 export type ClientStatus = "new" | "searching" | "options" | "bidding" | "bought" | "delivered" | "lost";
 
-export type ClientEventKind = "call" | "missed" | "telegram" | "viber" | "whatsapp" | "instagram" | "sms" | "email" | "meeting" | "note" | "status";
+export type ClientEventKind = "call" | "missed" | "telegram" | "viber" | "whatsapp" | "instagram" | "sms" | "email" | "meeting" | "note" | "status" | "portal";
 
 export type ContactChannel = "phone" | "viber" | "telegram" | "whatsapp" | "instagram" | "sms" | "email";
 
