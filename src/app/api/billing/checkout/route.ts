@@ -32,7 +32,7 @@ async function handlePOST(request: Request) {
     const seats = Math.floor(Number(body.seats));
     if (!Number.isFinite(seats) || seats < 1 || seats > MAX_SEATS) return fail(400, "Вкажіть кількість менеджерів від 1 до 500.");
     const managers = await activeManagers(user.companyId);
-    if (seats < managers) return fail(400, "У компанії більше менеджерів і запрошень, ніж місць у тарифі. Вимкніть зайвих на сторінці «Команда» або оберіть більше місць.");
+    if (seats < managers) return fail(400, "У компанії більше менеджерів, керівників команд і запрошень, ніж місць у тарифі. Вимкніть зайвих на сторінці «Команда» або оберіть більше місць.");
     const period: BillingPeriod = body.period === "year" ? "year" : "month";
     const price = planPrice(plan, seats, period, config.yearlyDiscountPct, base);
     if (!(price > 0)) return fail(400, "Ціну цього тарифу ще не задано.");

@@ -10,9 +10,11 @@ import {
   cycleOf,
   normalizeBillingConfig,
   normalizeSubscription,
+  SEAT_ROLES,
   seatsLeft,
   staleOrder,
   subscriptionState,
+  takesSeat,
   usageSource,
 } from "../shared/billing.ts";
 import { langOf, t, withLang } from "../shared/i18n.ts";
@@ -69,9 +71,9 @@ async function usageOf(companyId: string, sub: Subscription, allowance: number, 
 
 export async function activeManagers(companyId: string): Promise<number> {
   const rows = await query<{ n: string }>(
-    `select (select count(*) from users where company_id = $1 and role = 'manager' and active)
-          + (select count(*) from invites where company_id = $1 and role = 'manager' and used_at is null and expires_at > now()) as n`,
-    [companyId],
+    `select (select count(*) from users where company_id = $1 and role = any($2) and active)
+          + (select count(*) from invites where company_id = $1 and role = any($2) and used_at is null and expires_at > now()) as n`,
+    [companyId, [...SEAT_ROLES]],
   );
   return Number(rows[0]?.n ?? 0);
 }
@@ -159,13 +161,13 @@ export async function remindAdmins(companyId: string, from: string): Promise<boo
 }
 
 export async function seatCheck(companyId: string, role: string, reinviteEmail = ""): Promise<string | null> {
-  if (role !== "manager") return null;
+  if (!takesSeat(role)) return null;
   const sub = await companySubscription(companyId);
   if (sub.mode !== "plan") return null;
   const replaced = reinviteEmail
-    ? (await query("select 1 from invites where company_id = $1 and role = 'manager' and used_at is null and expires_at > now() and lower(email) = $2 limit 1", [companyId, reinviteEmail])).length
+    ? (await query("select 1 from invites where company_id = $1 and role = any($3) and used_at is null and expires_at > now() and lower(email) = $2 limit 1", [companyId, reinviteEmail, [...SEAT_ROLES]])).length
     : 0;
-  return seatsLeft(sub, (await activeManagers(companyId)) - replaced) > 0 ? null : "Усі місця менеджерів у тарифі зайняті. Адміністратор може додати місця на сторінці «Оплата».";
+  return seatsLeft(sub, (await activeManagers(companyId)) - replaced) > 0 ? null : "Усі місця в тарифі зайняті: місце займає кожен менеджер і керівник команди. Адміністратор може додати місця на сторінці «Оплата».";
 }
 
 interface OrderRow {

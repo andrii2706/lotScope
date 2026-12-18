@@ -1,5 +1,6 @@
 import { audit } from "@/lib/server/audit";
 import { seatCheck } from "@/lib/server/billing";
+import { takesSeat } from "@/lib/shared/billing";
 import { newId, requireUser } from "@/lib/server/auth";
 import { query } from "@/lib/server/db";
 import { activateUser, cancelInvites, changeRole, deactivateUser, findTarget, inviteByEmail, removeUser, setTeam } from "@/lib/server/members";
@@ -139,7 +140,7 @@ async function handlePATCH(request: Request) {
   const role = INVITABLE_BY_ADMIN.find((r) => r === body?.role);
   if (!role) return fail(400, "Оберіть роль.");
   const current = (await query<{ role: string; active: boolean }>("select role, active from users where id = $1 and company_id = $2", [id, user.companyId]))[0];
-  const full = current?.active && current.role !== role ? await seatCheck(user.companyId, role) : null;
+  const full = current?.active && !takesSeat(current.role) ? await seatCheck(user.companyId, role) : null;
   if (full) return fail(409, full);
   await changeRole(user.companyId, id, role);
   await audit(user, "user_role", label, role);

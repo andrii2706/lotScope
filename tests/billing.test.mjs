@@ -10,6 +10,7 @@ import {
   normalizeBillingConfig,
   normalizeSubscription,
   planPrice,
+  takesSeat,
   prorationCredit,
   staleOrder,
   subscriptionKey,
@@ -114,4 +115,11 @@ test("prepaid periods are credited in full and stale credits are refused", () =>
   assert.equal(staleOrder(item, ahead, created, new Date("2026-12-17T00:00:00Z")), true);
   assert.equal(staleOrder(item, sub, created, new Date("2026-12-28T00:00:00Z")), true);
   assert.equal(staleOrder({ credit: 0, from: "" }, ahead, created, new Date("2027-01-28T00:00:00Z")), false);
+});
+
+test("managers and team leads take paid seats", () => {
+  assert.equal(takesSeat("manager"), true);
+  assert.equal(takesSeat("lead"), true);
+  assert.equal(takesSeat("admin"), false);
+  assert.equal(takesSeat("expert"), false);
 });

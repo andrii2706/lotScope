@@ -30,7 +30,7 @@ export function PlanPicker({ data, onBuy }: { data: BillingPageData; onBuy: (r: 
           <h2 id="plans-title" className="font-display text-lg font-extrabold">
             {t("Тарифи")}
           </h2>
-          <p className="mt-1 text-[13px] text-muted">{t("Ціна за менеджера. Адміністратор, керівники команд та експерт — безкоштовно.")}</p>
+          <p className="mt-1 text-[13px] text-muted">{t("Ціна за місце: менеджера або керівника команди. Адміністратор і експерт — безкоштовно.")}</p>
         </div>
         <Segmented
           label={t("Період")}
@@ -91,7 +91,7 @@ export function PlanPicker({ data, onBuy }: { data: BillingPageData; onBuy: (r: 
           onChange={(e) => setSeats(Math.min(MAX_SEATS, Math.max(1, Math.floor(Number(e.target.value) || 1))))}
         />
         <span className="text-[13px] text-muted">
-          {t("Зараз менеджерів і запрошень: {v0}.", { v0: data.activeManagers })} {t("Зміна тарифу або кількості менеджерів починає новий період; невикористані дні поточного зараховуються в ціну.")}
+          {t("Зараз менеджерів, керівників команд і запрошень: {v0}.", { v0: data.activeManagers })} {t("Зміна тарифу або кількості менеджерів починає новий період; невикористані дні поточного зараховуються в ціну.")}
         </span>
       </div>
     </section>

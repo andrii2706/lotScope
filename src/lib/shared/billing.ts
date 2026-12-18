@@ -242,6 +242,10 @@ export function invoiceNumber(seq: number, at: Date): string {
   return `LS-${at.getUTCFullYear()}-${String(seq).padStart(4, "0")}`;
 }
 
+export const SEAT_ROLES = ["manager", "lead"] as const;
+
+export const takesSeat = (role: string) => (SEAT_ROLES as readonly string[]).includes(role);
+
 export const seatsLeft = (sub: Subscription, used: number) => (sub.mode === "plan" ? Math.max(0, sub.seats - used) : Infinity);
 
 const SIGN: Record<string, string> = { USD: "$", PLN: "zł", UAH: "грн", EUR: "€" };
