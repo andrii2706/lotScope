@@ -1,8 +1,8 @@
 export type BillingProvider = "wayforpay" | "liqpay" | "stripe" | "invoice";
 export type CardProvider = Exclude<BillingProvider, "invoice">;
 export type BillingPeriod = "month" | "year";
-export type SubscriptionMode = "contract" | "plan" | "none";
-export type OrderKind = "plan" | "pack" | "guest";
+export type SubscriptionMode = "contract" | "plan" | "cars" | "none";
+export type OrderKind = "plan" | "pack" | "guest" | "cars";
 export type OrderStatus = "pending" | "paid" | "failed" | "cancelled";
 
 export interface BillingPlan {
@@ -38,6 +38,20 @@ export interface SellerDetails {
   note: string;
 }
 
+export interface PerCarSettings {
+  usd: number;
+  pln: number;
+  dueDays: number;
+}
+
+export interface ReferralTerms {
+  discountPct: number;
+  bonusMonths: number;
+  partnerPct: number;
+  months: number;
+  partnerDiscount: boolean;
+}
+
 export interface BillingConfig {
   plans: BillingPlan[];
   packs: BillingPack[];
@@ -45,6 +59,8 @@ export interface BillingConfig {
   providers: Record<BillingProvider, boolean>;
   seller: SellerDetails;
   guest: GuestSettings;
+  perCar: PerCarSettings;
+  referral: ReferralTerms;
 }
 
 export interface PaidAmount {
@@ -60,6 +76,7 @@ export interface Subscription {
   anchor: string | null;
   until: string | null;
   paid: PaidAmount | null;
+  cap: number;
 }
 
 export interface BillingUsage {
@@ -71,7 +88,38 @@ export interface BillingUsage {
   cycleEnd: string;
 }
 
-export type BlockReason = "expired" | "none" | "empty";
+export type BlockReason = "expired" | "none" | "empty" | "unpaid";
+
+export interface CarBillItem {
+  clientId: string;
+  client: string;
+  car: string;
+  owner: string;
+  at: string;
+}
+
+export interface CarBill {
+  id: string;
+  month: string;
+  cars: number;
+  unit: number;
+  amount: number;
+  currency: string;
+  items: CarBillItem[];
+  dueAt: string;
+  paidAt: string | null;
+  late: boolean;
+  companyName?: string;
+}
+
+export interface CarsStatus {
+  unit: number;
+  currency: string;
+  month: string;
+  count: number;
+  overdue: boolean;
+  due: { month: string; dueAt: string; amount: number } | null;
+}
 
 export interface BillingStatus {
   mode: SubscriptionMode;
@@ -84,6 +132,7 @@ export interface BillingStatus {
   blocked: BlockReason | null;
   usage: BillingUsage | null;
   managers: number;
+  cars: CarsStatus | null;
 }
 
 export interface PlanItem {
@@ -95,6 +144,12 @@ export interface PlanItem {
   baseCurrency: string;
   credit: number;
   from: string;
+  discount?: number;
+}
+
+export interface CarsItem {
+  billId: string;
+  month: string;
 }
 
 export interface PackItem {
@@ -142,6 +197,23 @@ export interface BillingPageData {
   orders: BillingOrder[];
   buyer: Buyer;
   activeManagers: number;
+  bills: CarBill[];
+  referral: ReferralCard | null;
+  discount: ReferralDiscount | null;
+}
+
+export interface ReferralCard {
+  code: string;
+  discountPct: number;
+  bonusMonths: number;
+  referred: number;
+  paying: number;
+  months: number;
+}
+
+export interface ReferralDiscount {
+  pct: number;
+  from: string;
 }
 
 export interface CheckoutResult {
@@ -160,6 +232,7 @@ export interface CompanyBilling {
   status: BillingStatus;
   plans: BillingPlan[];
   credits: { delta: number; reason: string; note: string; createdAt: string }[];
+  bills: CarBill[];
 }
 
 export interface InvoiceView {

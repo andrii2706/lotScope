@@ -4,10 +4,12 @@ import { activeManagers, billingConfig, companySubscription, createOrder, markOr
 import { appUrl, fail, readJson, text } from "@/lib/server/http";
 import { PaymentError, providersConfigured, startCardCheckout } from "@/lib/server/payments";
 import { route } from "@/lib/server/route";
-import { MAX_SEATS, chargeIn, normalizeBuyer, planPrice, prorationCredit, providerOptions, round2, samePlan, subscriptionKey } from "@/lib/shared/billing";
+import { query } from "@/lib/server/db";
+import { MAX_SEATS, chargeIn, monthLabel, normalizeBuyer, planPrice, prorationCredit, providerOptions, referralDiscount, round2, samePlan, subscriptionKey } from "@/lib/shared/billing";
+import { normalizeReferralState, pendingDiscount } from "@/lib/shared/partners";
 import { langOf, t, withLang } from "@/lib/shared/i18n";
 import { currentRates } from "@/lib/shared/rates";
-import type { BillingPeriod, BillingProvider, CheckoutResult, PackItem, PlanItem } from "@/types/billing";
+import type { BillingPeriod, BillingProvider, CarsItem, CheckoutResult, PackItem, PlanItem } from "@/types/billing";
 
 async function handlePOST(request: Request) {
   const user = await requireUser("billing");
@@ -22,8 +24,8 @@ async function handlePOST(request: Request) {
   const base = user.market === "pl" ? "PLN" : "USD";
   const lang = langOf(user.market);
   const now = new Date();
-  let kind: "plan" | "pack";
-  let item: PlanItem | PackItem;
+  let kind: "plan" | "pack" | "cars";
+  let item: PlanItem | PackItem | CarsItem;
   let amountBase: number;
   let title: string;
   if (body.kind === "plan") {
@@ -37,11 +39,16 @@ async function handlePOST(request: Request) {
     const price = planPrice(plan, seats, period, config.yearlyDiscountPct, base);
     if (!(price > 0)) return fail(400, "Ціну цього тарифу ще не задано.");
     const sub = await companySubscription(user.companyId);
+    if (sub.mode === "cars") return fail(409, "Ваша компанія платить за куплені авто. Щоб перейти на тариф, напишіть у підтримку LotScope.");
     const credit = samePlan(sub, plan.id, seats, period) ? 0 : prorationCredit(sub, now, base);
     amountBase = round2(price - credit);
     if (amountBase < 1) return fail(400, "Новий тариф дешевший за залишок поточного періоду. Змініть тариф, коли період закінчиться.");
+    const referral = normalizeReferralState((await query<{ referral: unknown }>("select referral from companies where id = $1", [user.companyId]))[0]?.referral);
+    const discount = referralDiscount(planPrice(plan, seats, "month", 0, base), pendingDiscount(referral), amountBase);
+    amountBase = round2(amountBase - discount);
+    if (amountBase < 1) return fail(400, "Сума до оплати замала. Оберіть інший тариф або напишіть у підтримку LotScope.");
     kind = "plan";
-    item = { planId: plan.id, name: plan.name, seats, period, baseAmount: price, baseCurrency: base, credit, from: subscriptionKey(sub) };
+    item = { planId: plan.id, name: plan.name, seats, period, baseAmount: price, baseCurrency: base, credit, from: subscriptionKey(sub), ...(discount > 0 ? { discount } : {}) };
     title = withLang(lang, () => t("Тариф «{v0}», менеджерів: {v1}, {v2}", { v0: plan.name, v1: seats, v2: period === "year" ? t("рік") : t("місяць") }));
   } else if (body.kind === "pack") {
     const pack = config.packs.find((p) => p.id === text(body.packId, 24));
@@ -51,6 +58,17 @@ async function handlePOST(request: Request) {
     item = { packId: pack.id, analyses: pack.analyses };
     amountBase = price;
     title = withLang(lang, () => t("Пакет аналізів: {v0}", { v0: pack.analyses }));
+  } else if (body.kind === "cars") {
+    const bill = (await query<{ id: string; month: string; cars: number; amount: string; currency: string }>(
+      "select id::text, month, cars, amount, currency from car_bills where id::text = $1 and company_id = $2 and paid_at is null",
+      [text(body.billId, 20), user.companyId],
+    ))[0];
+    if (!bill || !(Number(bill.amount) > 0)) return fail(404, "Цей рахунок уже оплачено або його немає.");
+    if (bill.currency !== base) return fail(409, "Валюта рахунку не збігається з ринком компанії. Напишіть у підтримку LotScope.");
+    kind = "cars";
+    item = { billId: bill.id, month: bill.month };
+    amountBase = Number(bill.amount);
+    title = withLang(lang, () => t("Куплені авто за {v0}: {v1}", { v0: monthLabel(bill.month), v1: bill.cars }));
   } else return fail(400, "Оберіть тариф або пакет.");
 
   const charge = chargeIn(amountBase, base, provider, (await currentRates())?.usdUah ?? 0);

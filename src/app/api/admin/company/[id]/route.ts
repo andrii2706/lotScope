@@ -6,6 +6,8 @@ import { fail, readJson, text } from "@/lib/server/http";
 import { requireSuperadmin } from "@/lib/server/superadmin";
 import { ensureRefCode, refCodeTaken } from "@/lib/server/refCode";
 import { normalizeRefCode } from "@/lib/shared/refCode";
+import { setReferral, sourceOptions } from "@/lib/server/partners";
+import { normalizeReferralState, sourceValue } from "@/lib/shared/partners";
 import { route } from "@/lib/server/route";
 
 interface Ctx {
@@ -17,8 +19,8 @@ async function handleGET(_request: Request, { params }: Ctx) {
   if (admin instanceof Response) return admin;
   const { id } = await params;
   const company = (
-    await query<{ id: string; name: string; kind: string; created_at: Date; ref_code: string | null; powered_by: boolean }>(
-      "select id, name, kind, created_at, ref_code, powered_by from companies where id = $1",
+    await query<{ id: string; name: string; kind: string; created_at: Date; ref_code: string | null; powered_by: boolean; referral: unknown }>(
+      "select id, name, kind, created_at, ref_code, powered_by, referral from companies where id = $1",
       [id],
     )
   )[0];
@@ -46,7 +48,9 @@ async function handleGET(_request: Request, { params }: Ctx) {
             (select count(*) from audit_log where company_id = $1 and action = 'report_pdf' and created_at >= date_trunc('month', now()))::text as pdfs`,
     [id],
   );
-  return Response.json({ company, members, invites, log, stats: stats[0] });
+  const ref = normalizeReferralState(company.referral);
+  const referral = { source: ref ? sourceValue(ref.kind, ref.id) : "", at: ref?.at ?? null, discountUsed: ref?.discountUsed ?? false, bonus: ref?.bonus ?? "", options: (await sourceOptions()).filter((o) => o.value !== sourceValue("company", id)) };
+  return Response.json({ company: { ...company, referral: undefined }, members, invites, log, stats: stats[0], referral });
 }
 
 async function handlePOST(request: Request, { params }: Ctx) {
@@ -85,6 +89,12 @@ async function handlePOST(request: Request, { params }: Ctx) {
       await query("update companies set ref_code = $2 where id = $1", [id, code]);
       await audit(admin, "company_ref", exists.name, `${exists.ref_code ?? ""} → ${code}`, id);
       return Response.json({ ok: true, refCode: code });
+    }
+    case "referral": {
+      const next = await setReferral(id, body.value);
+      if (next === "invalid") return fail(400, "Оберіть, звідки прийшла компанія.");
+      await audit(admin, "company_referral", exists.name, next ? `${next.kind}:${next.code}` : "—", id);
+      return Response.json({ ok: true });
     }
     case "remove":
       if (await removeUser(id, userId, "")) await audit(admin, "user_delete", who, "", id);

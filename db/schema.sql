@@ -471,6 +471,51 @@ create table if not exists leads (
   created_at timestamptz not null default now()
 );
 create index if not exists leads_created on leads(created_at desc);
+alter table leads add column if not exists company text not null default '';
+alter table leads drop constraint if exists leads_kind_check;
+alter table leads add constraint leads_kind_check check (kind in ('demo', 'paid', 'access'));
+
+alter table billing_orders drop constraint if exists billing_orders_kind_check;
+alter table billing_orders add constraint billing_orders_kind_check check (kind in ('plan', 'pack', 'guest', 'cars'));
+
+create table if not exists partners (
+  id text primary key,
+  code text not null unique,
+  name text not null,
+  contact text not null default '',
+  commission_pct numeric(5, 2) not null default 20,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table companies add column if not exists referral jsonb;
+
+create table if not exists partner_commissions (
+  order_id text primary key references billing_orders(id) on delete cascade,
+  partner_id text not null references partners(id) on delete cascade,
+  company_id text references companies(id) on delete set null,
+  amount numeric(12, 2) not null,
+  currency text not null,
+  created_at timestamptz not null default now(),
+  paid_out_at timestamptz
+);
+create index if not exists partner_commissions_partner on partner_commissions(partner_id, paid_out_at);
+
+create table if not exists car_bills (
+  id bigserial primary key,
+  company_id text not null references companies(id) on delete cascade,
+  month text not null,
+  cars integer not null,
+  unit numeric(12, 2) not null,
+  amount numeric(12, 2) not null,
+  currency text not null,
+  items jsonb not null default '[]'::jsonb,
+  due_at timestamptz not null,
+  order_id text references billing_orders(id) on delete set null,
+  paid_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (company_id, month)
+);
 
 do $$
 declare t text;

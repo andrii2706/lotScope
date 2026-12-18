@@ -7,6 +7,7 @@ import { requireSuperadmin } from "@/lib/server/superadmin";
 import { route } from "@/lib/server/route";
 import { PL_DEFAULTS } from "@/lib/shared/defaults";
 import { seedDemoCompany } from "@/lib/server/demoSeed";
+import { referralFromSource } from "@/lib/server/partners";
 
 async function handleGET(request: Request) {
   const admin = await requireSuperadmin();
@@ -38,7 +39,7 @@ async function handlePOST(request: Request) {
   const admin = await requireSuperadmin();
   if (admin instanceof Response) return admin;
   const body = await readJson<{
-    action?: string; companyId?: string; name?: string; email?: string; market?: string;
+    action?: string; companyId?: string; name?: string; email?: string; market?: string; source?: string;
   }>(request);
   const companyId = text(body?.companyId, 40);
   const labelOf = async (id: string) => (await query<{ name: string }>("select name from companies where id = $1", [id]))[0]?.name ?? id;
@@ -57,7 +58,9 @@ async function handlePOST(request: Request) {
       if ((await query("select 1 from users where email = $1", [email])).length) return fail(409, "Людина з такою поштою вже має доступ до LotScope.");
       const id = newId();
       const market = body.market === "pl" ? "pl" : "ua";
-      await query("insert into companies (id, name, kind, settings) values ($1, $2, 'team', $3::jsonb)", [id, name, JSON.stringify({ ...(market === "pl" ? PL_DEFAULTS : { market }), requireApproval: true })]);
+      const referral = await referralFromSource(body.source ?? "", id);
+      if (referral === "invalid") return fail(400, "Оберіть, звідки прийшла компанія.");
+      await query("insert into companies (id, name, kind, settings, referral) values ($1, $2, 'team', $3::jsonb, $4::jsonb)", [id, name, JSON.stringify({ ...(market === "pl" ? PL_DEFAULTS : { market }), requireApproval: true }), referral ? JSON.stringify(referral) : null]);
       const sent = await inviteByEmail({ request, companyId: id, role: "admin", createdBy: admin.id, inviterName: admin.name, email });
       await audit(admin, "company_create", name, "", id);
       if ("error" in sent) return fail(sent.status, sent.error);

@@ -69,4 +69,13 @@ export interface CompanyDetail {
   invites: PendingInvite[];
   log: AuditEntry[];
   stats: { month: string; analyses: string; unlocks: string; reports: string; pdfs: string };
+  referral: CompanyReferral;
+}
+
+export interface CompanyReferral {
+  source: string;
+  at: string | null;
+  discountUsed: boolean;
+  bonus: "" | "auto" | "manual";
+  options: { value: string; label: string }[];
 }

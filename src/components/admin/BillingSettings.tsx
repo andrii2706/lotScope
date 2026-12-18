@@ -179,6 +179,25 @@ export function BillingSettings() {
             </label>
           </div>
         </section>
+
+        <section className="card p-5">
+          <h2 className="font-display text-lg font-extrabold">{t("Оплата за авто")}</h2>
+          <p className="mt-1 text-[13px] text-muted">{t("Для компаній у режимі «Оплата за авто». Рахунки створюються 1-го числа за попередній місяць; нова ціна діє з наступного рахунку.")}</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <label className="block text-[13px] font-medium">
+              {t("$ за авто")}
+              <span className="mt-1.5 block"><Num label={t("$ за авто")} value={config.perCar.usd} step={0.01} onChange={(v) => setConfig({ ...config, perCar: { ...config.perCar, usd: v } })} /></span>
+            </label>
+            <label className="block text-[13px] font-medium">
+              {t("zł за авто")}
+              <span className="mt-1.5 block"><Num label={t("zł за авто")} value={config.perCar.pln} step={0.01} onChange={(v) => setConfig({ ...config, perCar: { ...config.perCar, pln: v } })} /></span>
+            </label>
+            <label className="block text-[13px] font-medium">
+              {t("Днів на оплату")}
+              <span className="mt-1.5 block"><Num label={t("Днів на оплату")} value={config.perCar.dueDays} onChange={(v) => setConfig({ ...config, perCar: { ...config.perCar, dueDays: v } })} /></span>
+            </label>
+          </div>
+        </section>
       </div>
 
       <div className="space-y-4">

@@ -7,7 +7,9 @@ import {
   CONTRACT,
   applyPlanPayment,
   blockReason,
+  commissionOf,
   cycleOf,
+  extendBy,
   normalizeBillingConfig,
   normalizeSubscription,
   SEAT_ROLES,
@@ -16,10 +18,62 @@ import {
   subscriptionState,
   takesSeat,
   usageSource,
+  withinReferral,
 } from "../shared/billing.ts";
 import { langOf, t, withLang } from "../shared/i18n.ts";
+import { normalizeReferralState } from "../shared/partners.ts";
 import type { CurrentUser } from "@/types/auth";
-import type { BillingConfig, BillingOrder, BillingStatus, BillingUsage, OrderKind, PackItem, PlanItem, Subscription } from "@/types/billing";
+import type { BillingConfig, BillingOrder, BillingStatus, BillingUsage, CarsItem, CarsStatus, OrderKind, PackItem, PlanItem, Subscription } from "@/types/billing";
+
+type Db = Pick<pg.PoolClient, "query">;
+
+const pool: Db = { query: (async (sql: string, params?: unknown[]) => ({ rows: await query(sql, params) })) as unknown as Db["query"] };
+
+export const tzOf = (market: unknown) => (market === "pl" ? "Europe/Warsaw" : "Europe/Kyiv");
+
+const MONTH_START = "date_trunc('month', now() at time zone $2) at time zone $2";
+
+async function companyMarket(companyId: string, db: Db = pool): Promise<"ua" | "pl"> {
+  const r = (await db.query<{ market: string | null }>("select settings->>'market' as market from companies where id = $1", [companyId])).rows[0];
+  return r?.market === "pl" ? "pl" : "ua";
+}
+
+export async function carsOverdue(companyId: string, db: Db = pool): Promise<boolean> {
+  return (await db.query("select 1 from car_bills where company_id = $1 and paid_at is null and due_at < now() limit 1", [companyId])).rows.length > 0;
+}
+
+const EPOCH = "1970-01-01T00:00:00Z";
+
+async function carsUsed(companyId: string, tz: string, anchor: string | null, db: Db = pool): Promise<number> {
+  const r = (await db.query<{ n: string }>(`select count(*) as n from analysis_usage where company_id = $1 and source = 'plan' and created_at >= greatest(${MONTH_START}, $3::timestamptz)`, [companyId, tz, anchor ?? EPOCH])).rows[0];
+  return Number(r?.n ?? 0);
+}
+
+export const CARS_SQL = `select c.id, c.name, c.outcome->>'car' as car, c.outcome->>'at' as at, coalesce(u.name, '') as owner
+  from clients c left join users u on u.id = c.owner_id
+  where c.company_id = $1 and c.status in ('bought', 'delivered') and c.outcome->>'kind' = 'bought'
+    and to_char((c.outcome->>'at')::timestamptz at time zone $2, 'YYYY-MM') <= $3
+    and (c.outcome->>'at')::timestamptz >= $4::timestamptz
+    and not exists (select 1 from car_bills b cross join lateral jsonb_array_elements(b.items) e where b.company_id = $1 and e->>'clientId' = c.id::text)
+  order by (c.outcome->>'at')::timestamptz desc`;
+
+async function carsStatus(companyId: string, sub: Subscription, config: BillingConfig, now: Date): Promise<{ status: CarsStatus; usage: BillingUsage }> {
+  const market = await companyMarket(companyId);
+  const tz = tzOf(market);
+  const month = (await query<{ m: string; start: Date; end: Date }>(`select to_char(now() at time zone $1, 'YYYY-MM') as m, date_trunc('month', now() at time zone $1) at time zone $1 as start, (date_trunc('month', now() at time zone $1) + interval '1 month') at time zone $1 as end`, [tz]))[0];
+  const [count, used, pack, due] = await Promise.all([
+    query<{ n: string }>(`select count(*) as n from (${CARS_SQL}) x`, [companyId, tz, month.m, sub.anchor ?? EPOCH]).then((r) => Number(r[0]?.n ?? 0)),
+    carsUsed(companyId, tz, sub.anchor),
+    query<{ n: string }>("select coalesce(sum(delta), 0) as n from analysis_credits where company_id = $1", [companyId]).then((r) => Math.max(0, Number(r[0]?.n ?? 0))),
+    query<{ month: string; due_at: Date; amount: string }>("select month, due_at, amount from car_bills where company_id = $1 and paid_at is null order by month limit 1", [companyId]).then((r) => r[0] ?? null),
+  ]);
+  const overdue = Boolean(due && due.due_at.getTime() < now.getTime());
+  const pl = market === "pl";
+  return {
+    status: { unit: pl ? config.perCar.pln : config.perCar.usd, currency: pl ? "PLN" : "USD", month: month.m, count, overdue, due: due ? { month: due.month, dueAt: due.due_at.toISOString(), amount: Number(due.amount) } : null },
+    usage: { allowance: sub.cap, used, left: Math.max(0, sub.cap - used), pack, cycleStart: month.start.toISOString(), cycleEnd: month.end.toISOString() },
+  };
+}
 
 const CONFIG_KEY = "billing";
 
@@ -82,9 +136,13 @@ export async function billingStatus(companyId: string, now = new Date()): Promis
   const sub = await companySubscription(companyId);
   const managers = sub.mode === "contract" ? 0 : await activeManagers(companyId);
   if (sub.mode === "contract") {
-    return { mode: "contract", planName: "", seats: 0, period: "month", until: null, active: true, expiring: false, blocked: null, usage: null, managers };
+    return { mode: "contract", planName: "", seats: 0, period: "month", until: null, active: true, expiring: false, blocked: null, usage: null, managers, cars: null };
   }
   const config = await billingConfig();
+  if (sub.mode === "cars") {
+    const { status, usage } = await carsStatus(companyId, sub, config, now);
+    return { mode: "cars", planName: "", seats: 0, period: "month", until: null, active: true, expiring: false, blocked: blockReason(sub, now, usage.left, usage.pack, status.overdue), usage, managers, cars: status };
+  }
   const plan = config.plans.find((p) => p.id === sub.planId);
   const usage = await usageOf(companyId, sub, (plan?.analyses ?? 0) * sub.seats, now);
   const state = subscriptionState(sub, now);
@@ -99,10 +157,11 @@ export async function billingStatus(companyId: string, now = new Date()): Promis
     blocked: blockReason(sub, now, usage.left, usage.pack),
     usage,
     managers,
+    cars: null,
   };
 }
 
-export const BLOCK_MESSAGE = "Аналізи для компанії закінчились. Щоб зробити новий аналіз, адміністратор має купити пакет або продовжити тариф.";
+export const BLOCK_MESSAGE = "Нові аналізи для компанії зараз недоступні: закінчились аналізи або не оплачено рахунок. Адміністратор може це виправити на сторінці «Оплата».";
 
 export interface Reservation {
   blocked: boolean;
@@ -116,13 +175,21 @@ export async function reserveAnalysis(user: CurrentUser): Promise<Reservation> {
     const sub = await companySubscription(user.companyId, c);
     if (sub.mode === "contract") return { blocked: false, usageId: null };
     const now = new Date();
-    const config = await billingConfig();
-    const plan = config.plans.find((p) => p.id === sub.planId);
-    const allowance = (plan?.analyses ?? 0) * sub.seats;
-    const cycle = sub.anchor ? cycleOf(sub.anchor, now) : null;
-    const used = cycle ? Number((await c.query<{ n: string }>("select count(*) as n from analysis_usage where company_id = $1 and source = 'plan' and created_at >= $2", [user.companyId, cycle.start])).rows[0]?.n ?? 0) : 0;
     const pack = Number((await c.query<{ n: string }>("select coalesce(sum(delta), 0) as n from analysis_credits where company_id = $1", [user.companyId])).rows[0]?.n ?? 0);
-    const source = usageSource(sub, now, Math.max(0, allowance - used), pack);
+    let left = 0;
+    let overdue = false;
+    if (sub.mode === "cars") {
+      overdue = await carsOverdue(user.companyId, c);
+      left = Math.max(0, sub.cap - (await carsUsed(user.companyId, tzOf(user.market), sub.anchor, c)));
+    } else {
+      const config = await billingConfig();
+      const plan = config.plans.find((p) => p.id === sub.planId);
+      const allowance = (plan?.analyses ?? 0) * sub.seats;
+      const cycle = sub.anchor ? cycleOf(sub.anchor, now) : null;
+      const used = cycle ? Number((await c.query<{ n: string }>("select count(*) as n from analysis_usage where company_id = $1 and source = 'plan' and created_at >= $2", [user.companyId, cycle.start])).rows[0]?.n ?? 0) : 0;
+      left = Math.max(0, allowance - used);
+    }
+    const source = usageSource(sub, now, left, pack, overdue);
     if (!source) return { blocked: true, usageId: null };
     const id = (await c.query<{ id: string }>("insert into analysis_usage (company_id, user_id, source) values ($1, $2, $3) returning id::text", [user.companyId, user.id, source])).rows[0].id;
     if (source === "pack") await c.query("insert into analysis_credits (company_id, delta, reason, user_id, note) values ($1, -1, 'usage', $2, $3)", [user.companyId, user.id, `usage:${id}`]);
@@ -154,7 +221,7 @@ export async function remindAdmins(companyId: string, from: string): Promise<boo
   await audit(null, "billing_remind", from, "", companyId);
   await Promise.allSettled(
     admins.map((a) =>
-      notifyUser(a.id, withLang(langOf(a.market), () => ({ title: t("Аналізи закінчились"), body: t("{v0} не може зробити аналіз: купіть пакет або продовжте тариф.", { v0: from }), url: "/billing" }))),
+      notifyUser(a.id, withLang(langOf(a.market), () => ({ title: t("Аналізи закінчились"), body: t("{v0} не може зробити новий аналіз. Перевірте оплату на сторінці «Оплата».", { v0: from }), url: "/billing" }))),
     ),
   );
   return true;
@@ -216,7 +283,7 @@ export async function createOrder(opts: {
   companyId: string;
   userId: string | null;
   kind: OrderKind;
-  item: PlanItem | PackItem | Record<string, unknown>;
+  item: PlanItem | PackItem | CarsItem | Record<string, unknown>;
   title: string;
   amount: number;
   currency: string;
@@ -257,8 +324,62 @@ async function flagOrder(id: string, problem: string, row: OrderRow | undefined)
   }
 }
 
+interface Bonus {
+  to: string;
+  months: number;
+  auto: boolean;
+  from: string;
+}
+
+async function referralAfterPaid(c: pg.PoolClient, row: OrderRow, now: Date): Promise<Bonus | null> {
+  if (!row.company_id || row.kind === "guest") return null;
+  const company = (await c.query<{ name: string; referral: unknown }>("select name, referral from companies where id = $1 for update", [row.company_id])).rows[0];
+  const ref = normalizeReferralState(company?.referral);
+  if (!company || !ref) return null;
+  let changed = false;
+  let bonus: Bonus | null = null;
+  if (row.kind === "plan" && Number((row.item as unknown as PlanItem).discount) > 0 && !ref.discountUsed) {
+    ref.discountUsed = true;
+    changed = true;
+  }
+  if (ref.kind === "company" && !ref.bonus && ref.bonusMonths > 0 && ref.id !== row.company_id) {
+    await c.query("select id from companies where id = $1 for update", [ref.id]);
+    const next = extendBy(await companySubscription(ref.id, c), ref.bonusMonths, now);
+    if (next) await setSubscription(ref.id, next, c);
+    ref.bonus = next ? "auto" : "manual";
+    bonus = { to: ref.id, months: ref.bonusMonths, auto: Boolean(next), from: company.name };
+    changed = true;
+  }
+  if (ref.kind === "partner" && ref.commissionPct > 0 && withinReferral(ref.at, ref.months, now)) {
+    await c.query(
+      `insert into partner_commissions (order_id, partner_id, company_id, amount, currency)
+       select $1, $2, $3, $4, $5 where exists (select 1 from partners where id = $2) on conflict do nothing`,
+      [row.id, ref.id, row.company_id, commissionOf(Number(row.amount), ref.commissionPct), row.currency],
+    );
+  }
+  if (changed) await c.query("update companies set referral = $2::jsonb where id = $1", [row.company_id, JSON.stringify(ref)]);
+  return bonus;
+}
+
+async function announceBonus(bonus: Bonus) {
+  const target = (await query<{ name: string; market: string | null }>("select name, settings->>'market' as market from companies where id = $1", [bonus.to]))[0];
+  await audit(null, "referral_bonus", target?.name ?? bonus.to, `${bonus.from} · +${bonus.months} ${bonus.auto ? "auto" : "manual"}`, bonus.to);
+  if (bonus.auto) {
+    const admins = await query<{ id: string }>("select id from users where company_id = $1 and role = 'admin' and active", [bonus.to]);
+    for (const a of admins) {
+      await notifyUser(a.id, withLang(langOf(target?.market), () => ({ title: t("Подарунок за рекомендацію"), body: t("{v0} оплатила LotScope. Ваш тариф продовжено на {v1} міс.", { v0: bonus.from, v1: bonus.months }), url: "/billing" }))).catch(() => undefined);
+    }
+    return;
+  }
+  for (const admin of await superadmins()) {
+    await notifyUser(admin, withLang("uk", () => ({ title: t("Подарунок за рекомендацію треба нарахувати вручну"), body: t("{v0} отримує {v1} міс. за {v2}: компанія не на тарифі.", { v0: target?.name ?? bonus.to, v1: bonus.months, v2: bonus.from }), url: "/admin?tab=partners" }))).catch(() => undefined);
+  }
+}
+
 export async function markOrderPaid(id: string, opts: { amount?: number; currency?: string; ref?: string; by: string; manual?: boolean }): Promise<PaidResult> {
   let problem = "";
+  let warning = "";
+  let bonus: Bonus | null = null;
   let seen: OrderRow | undefined;
   const paid = await tx(async (c) => {
     const row = (await c.query<OrderRow>(`select ${ORDER_COLUMNS} from billing_orders o where o.id = $1 for update`, [id])).rows[0];
@@ -277,7 +398,8 @@ export async function markOrderPaid(id: string, opts: { amount?: number; currenc
       await c.query("select id from companies where id = $1 for update", [row.company_id]);
       const sub = await companySubscription(row.company_id, c);
       const item = row.item as unknown as PlanItem;
-      if (staleOrder(item, sub, row.created_at, new Date())) {
+      const discountGone = Number(item.discount) > 0 && Boolean(normalizeReferralState((await c.query<{ referral: unknown }>("select referral from companies where id = $1", [row.company_id])).rows[0]?.referral)?.discountUsed);
+      if (sub.mode === "cars" || discountGone || staleOrder(item, sub, row.created_at, new Date())) {
         await c.query("update billing_orders set status = 'failed', error = 'stale_plan' where id = $1", [id]);
         problem = "stale_plan";
         return null;
@@ -290,8 +412,16 @@ export async function markOrderPaid(id: string, opts: { amount?: number; currenc
       const analyses = Math.max(0, Math.floor(Number((row.item as unknown as PackItem).analyses) || 0));
       await c.query("insert into analysis_credits (company_id, delta, reason, order_id, note) values ($1, $2, 'pack', $3, $4) on conflict do nothing", [row.company_id, analyses, id, row.title]);
     }
+    if (row.kind === "cars") {
+      const item = row.item as unknown as CarsItem;
+      const done = await c.query("update car_bills set paid_at = now(), order_id = $2 where id::text = $1 and company_id = $3 and paid_at is null", [String(item.billId), id, row.company_id]);
+      if (!done.rowCount) warning = "cars_paid_twice";
+    }
+    bonus = await referralAfterPaid(c, row, new Date());
     return row;
   });
+  if (warning) await flagOrder(id, warning, seen);
+  if (bonus) await announceBonus(bonus).catch((e) => console.error("[billing] bonus", e));
   if (problem) {
     if (!opts.manual) await flagOrder(id, problem, seen);
     return problem === "stale_plan" ? "stale" : problem === "amount_mismatch" ? "mismatch" : "closed";

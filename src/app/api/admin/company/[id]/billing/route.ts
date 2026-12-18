@@ -4,6 +4,7 @@ import { query } from "@/lib/server/db";
 import { fail, readJson, text } from "@/lib/server/http";
 import { route } from "@/lib/server/route";
 import { requireSuperadmin } from "@/lib/server/superadmin";
+import { billsOf, closeCarBills } from "@/lib/server/carBills";
 import { CONTRACT, MAX_CREDITS, normalizeSubscription } from "@/lib/shared/billing";
 import type { CompanyBilling } from "@/types/billing";
 
@@ -28,6 +29,7 @@ async function handleGET(_request: Request, ctx: Ctx) {
     status: await billingStatus(c.id),
     plans: (await billingConfig()).plans,
     credits: credits.map((r) => ({ delta: r.delta, reason: r.reason, note: r.note, createdAt: r.created_at.toISOString() })),
+    bills: await billsOf(c.id, 6),
   };
   return Response.json(data);
 }
@@ -47,9 +49,14 @@ async function handlePUT(request: Request, ctx: Ctx) {
     if (!next.until) return fail(400, "Вкажіть, до якої дати діє тариф.");
     next = { ...next, anchor: before.mode === "plan" && before.anchor ? before.anchor : new Date().toISOString() };
   }
+  if (next.mode === "cars") {
+    if (!(next.cap > 0)) return fail(400, "Вкажіть ліміт аналізів на місяць.");
+    next = { ...next, planId: "", seats: 0, until: null, anchor: next.anchor ?? new Date().toISOString() };
+  }
   if (next.mode === "contract") next = CONTRACT;
+  if (before.mode === "cars" && next.mode !== "cars") await closeCarBills(c.id);
   await setSubscription(c.id, next);
-  await audit(user, "company_billing", c.name, `${before.mode} → ${next.mode}${next.mode === "plan" ? ` ${next.planId} ×${next.seats} ${next.until?.slice(0, 10)}` : ""}`, c.id);
+  await audit(user, "company_billing", c.name, `${before.mode} → ${next.mode}${next.mode === "plan" ? ` ${next.planId} ×${next.seats} ${next.until?.slice(0, 10)}` : next.mode === "cars" ? ` ${next.cap} ${next.anchor?.slice(0, 10)}` : ""}`, c.id);
   return Response.json({ subscription: next });
 }
 

@@ -80,6 +80,14 @@ export const ACTION_LABEL: Record<string, string> = L({
   guest_report: "Гостьовий звіт у Telegram",
   guest_lead: "Новий лід з Telegram",
   guest_refund: "Потрібно повернути оплату гостю",
+  billing_problem: "Платіж потребує перевірки",
+  cars_bill: "Рахунок за куплені авто",
+  referral_bonus: "Подарунок за рекомендацію",
+  access_request: "Заявка на доступ",
+  partner_terms: "Змінено умови рефералки",
+  partner_save: "Збережено партнера",
+  partner_payout: "Позначено виплату партнеру",
+  company_referral: "Змінено, звідки прийшла компанія",
 });
 
 export const AUDIT_GROUPS = ["clients", "reports", "team", "access", "settings"] as const;

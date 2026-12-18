@@ -2,6 +2,7 @@
 
 import { AuthForm, AuthLink, goTo } from "@/components/auth/AuthForm";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { AccessRequest } from "@/components/auth/AccessRequest";
 import { Notice } from "@/components/ui";
 import { useEffect, useState } from "react";
 import { useMe } from "@/lib/client/me";
@@ -77,6 +78,7 @@ export default function LoginPage() {
           </>
         }
       />
+      <AccessRequest />
     </>
   );
 }
