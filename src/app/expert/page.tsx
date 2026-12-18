@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Download, GraduationCap, Plus, Trash2, Wrench } from "lucide-react";
+import { ArrowRight, Download, ListChecks, Plus, Trash2, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button, Field, PageHeader, Select, PageLoader } from "@/components/ui";
@@ -11,6 +11,8 @@ import { useHydrated, useReports, useSettings } from "@/lib/client/store";
 import { userMessage } from "@/lib/shared/errors";
 import { expertStats, pct } from "@/lib/shared/expertStats";
 import { t, localeOf } from "@/lib/shared/i18n";
+import { reviewQueue } from "@/lib/shared/review";
+import { ReviewQueue } from "@/components/expert/ReviewQueue";
 
 export default function ExpertPage() {
   const hydrated = useHydrated();
@@ -22,8 +24,12 @@ export default function ExpertPage() {
   const [rule, setRule] = useState("");
   const [newTag, setNewTag] = useState(LESSON_TAGS[0]);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<"queue" | "rules" | null>(null);
 
   if (!hydrated) return <PageLoader />;
+
+  const queue = reviewQueue(reports);
+  const view = tab ?? (queue.length > 0 ? "queue" : "rules");
 
   const s = expertStats(reports);
   const active = lessons.filter((l) => l.active).length;
@@ -40,7 +46,7 @@ export default function ExpertPage() {
       setRule("");
       setAdding(false);
     } catch (e) {
-      setError(userMessage(e, t("Не вдалося зберегти урок.")));
+      setError(userMessage(e, t("Не вдалося зберегти поправку.")));
     }
   }
 
@@ -82,23 +88,45 @@ export default function ExpertPage() {
       <PageHeader
         eyebrow={
           <>
-            <GraduationCap className="size-3.5" /> {t("Навчання моделі")}
+            <ListChecks className="size-3.5" /> {t("Як поправки впливають на оцінки")}
           </>
         }
-        title={t("Уроки експерта СТО")}
-        description={t("Кожна перевірка звіту може стати правилом. Активні уроки додаються до інструкції моделі в кожному новому аналізі, тож вона не повторює ту саму помилку.")}
+        title={t("Поправки експерта")}
+        description={t("Поправки експерта зберігаються як правила компанії й враховуються в кожному новому аналізі, тому оцінка пошкоджень і ціни ремонту стає точнішою.")}
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={exportJson} disabled={lessons.length === 0 && s.reviewed === 0}>
               <Download className="size-4" /> {t("Експорт JSON")}
             </Button>
-            <Button onClick={() => setAdding(true)}>
-              <Plus className="size-4" /> {t("Додати урок")}
+            <Button
+              onClick={() => {
+                setTab("rules");
+                setAdding(true);
+              }}
+            >
+              <Plus className="size-4" /> {t("Додати поправку")}
             </Button>
           </div>
         }
       />
 
+      <div role="tablist" aria-label={t("Розділи")} className="tabs tabs-box mb-5 w-fit rounded-[10px] bg-base-200 p-1">
+        {(
+          [
+            ["queue", t("Чекають погодження · {v0}", { v0: queue.length })],
+            ["rules", t("Поправки експерта")],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setTab(id)} className={`tab h-9 rounded-[7px] px-4 text-[13px] ${view === id ? "tab-active font-semibold" : "font-medium"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === "queue" && <ReviewQueue reports={queue} />}
+
+      {view === "rules" && (
+      <>
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((t) => (
           <div key={t.label} className="card p-4 sm:p-5">
@@ -108,14 +136,14 @@ export default function ExpertPage() {
         ))}
       </section>
       <p className="mt-2 text-xs text-faint">
-        {t("«Ремонт ШІ vs експерт»: на скільки середина вилки ШІ відрізняється від вилки експерта. Плюс означає, що ШІ завищує. Активних уроків:")} {active}{t("; у кожен аналіз іде до")} {MAX_PROMPT_LESSONS} {t("найсвіжіших.")}
+        {t("«Ремонт ШІ vs експерт»: на скільки середина вилки ШІ відрізняється від вилки експерта. Плюс означає, що ШІ завищує. Активних поправок:")} {active}{t("; у кожен аналіз іде до")} {MAX_PROMPT_LESSONS} {t("найсвіжіших.")}
       </p>
 
       {error && <p className="mt-4 rounded-xl bg-bad-bg px-4 py-3 text-sm font-semibold text-bad">{error}</p>}
 
       {adding && (
         <section className="card mt-5 p-5 sm:p-6">
-          <Field label={t("Новий урок")} hint={t("Одне загальне правило з причиною. Модель застосує його, коли ситуація збігається.")}>
+          <Field label={t("Нова поправка")} hint={t("Одне загальне правило з причиною. Модель застосує його, коли ситуація збігається.")}>
             <textarea className="textarea w-full min-h-24" value={rule} onChange={(e) => setRule(e.target.value)} />
           </Field>
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -127,7 +155,7 @@ export default function ExpertPage() {
               {t("Скасувати")}
             </Button>
             <Button disabled={!rule.trim()} onClick={addLesson}>
-              {t("Зберегти урок")}
+              {t("Зберегти поправку")}
             </Button>
           </div>
         </section>
@@ -152,9 +180,9 @@ export default function ExpertPage() {
             <span className="mx-auto mb-3 grid size-12 place-items-center rounded-xl bg-panel2 text-muted">
               <Wrench className="size-6" />
             </span>
-            <p className="font-bold">{t("Уроків ще немає")}</p>
+            <p className="font-bold">{t("Поправок ще немає")}</p>
             <p className="mx-auto mt-1 max-w-md text-sm text-muted">
-              {t("Відкрийте звіт, натисніть «Перевірити звіт» під фото і заповніть поле «Урок для моделі». Або додайте урок вручну.")}
+              {t("Відкрийте звіт, натисніть «Перевірити звіт» під фото і заповніть поле «Поправка для наступних оцінок». Або додайте поправку вручну.")}
             </p>
           </div>
         ) : (
@@ -185,11 +213,11 @@ export default function ExpertPage() {
                       l.active ? "border-good bg-good-bg text-good" : "border-line2 text-muted"
                     }`}
                   >
-                    {l.active ? t("Активний") : t("Вимкнено")}
+                    {l.active ? t("Активна") : t("Вимкнено")}
                   </button>
                   <button
                     type="button"
-                    aria-label={t("Видалити урок")}
+                    aria-label={t("Видалити поправку")}
                     onClick={() => removeLesson({ id: l.id }).catch((e: unknown) => setError(userMessage(e)))}
                     className="grid size-9 place-items-center rounded-full text-muted hover:bg-bad-bg hover:text-bad"
                   >
@@ -219,6 +247,8 @@ export default function ExpertPage() {
             ))}
           </ul>
         </section>
+      )}
+      </>
       )}
     </div>
   );

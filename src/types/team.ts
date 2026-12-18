@@ -51,6 +51,7 @@ export interface MemberStats {
   prev: Record<MetricKey, number>;
   overdue: number;
   stale: number;
+  unapproved?: number;
   openClients: number;
   avgDaysToBuy: number | null;
 }

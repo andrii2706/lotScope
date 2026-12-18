@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, GraduationCap, Pencil, Wrench, X } from "lucide-react";
+import { Check, Clock, ListChecks, Pencil, ShieldCheck, Wrench, X } from "lucide-react";
 import { useState } from "react";
 import { currencySign, moneyOf, moneyRange } from "@/lib/shared/calc";
 import { useCostSettings } from "@/lib/client/rates";
@@ -9,10 +9,13 @@ import { LESSON_TAGS } from "@/lib/shared/lessons";
 import { removeLesson, saveLesson } from "@/lib/client/lessons";
 import { useMe } from "@/lib/client/me";
 import { getSettings, saveSettings, updateReport } from "@/lib/client/store";
-import { Button, Field, NumberInput, Select } from "@/components/ui";
+import { Button, Field, NumberInput, Segmented, Select } from "@/components/ui";
+import { approvedReview, isApproved, isRequested, waitingHours } from "@/lib/shared/review";
 import { userMessage } from "@/lib/shared/errors";
-import type { ExpertPartReview, ExpertReview, Report, Verdict } from "@/types/report";
+import type { ExpertPartReview, ExpertReview, Report, ReviewOutcome, Verdict } from "@/types/report";
 import { t, L, localeOf } from "@/lib/shared/i18n";
+
+type Decision = ReviewOutcome | "none";
 
 const VERDICTS: { value: Verdict; label: string; cls: string }[] = L([
   { value: "buy", label: "Купувати", cls: "border-good bg-good-bg text-good" },
@@ -47,6 +50,8 @@ export function ExpertReviewCard({ report }: { report: Report }) {
   const fromLocal = (value: number) => value / m.rate;
   const me = useMe();
   const canTeach = me.status === "ready" && (me.user?.role === "expert");
+  const requested = isRequested(report.review);
+  const [decision, setDecision] = useState<Decision>(() => (isApproved(report.review) ? (report.review?.outcome ?? "approved") : requested ? "approved" : "none"));
 
   const set = <K extends keyof ExpertReview>(key: K, value: ExpertReview[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -82,7 +87,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
         await removeLesson({ reportId: report.id });
       }
     } catch (e) {
-      setError(userMessage(e, t("Не вдалося зберегти урок.")));
+      setError(userMessage(e, t("Не вдалося зберегти поправку.")));
       setSaving(false);
       return;
     }
@@ -94,6 +99,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
       reviewedAt: new Date().toISOString(),
     };
     const patch: Partial<Report> = { expert: review };
+    if (canTeach && decision !== "none" && !isApproved(report.review)) patch.review = approvedReview(report.review, { by: review.expert, byId: me.status === "ready" ? me.user?.id : undefined, outcome: decision });
     if (applyRange && review.repairMaxUsd > 0) {
       patch.overrides = {
         ...report.overrides,
@@ -145,7 +151,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
             </p>
           ) : (
             <p className="text-sm text-muted">
-              {t("Досвідчений майстер звіряє оцінку ШІ. Його правки стають уроками для наступних аналізів.")}
+              {t("Досвідчений майстер звіряє оцінку ШІ. Його поправки стають правилами компанії для наступних аналізів.")}
             </p>
           )}
         </div>
@@ -157,14 +163,33 @@ export function ExpertReviewCard({ report }: { report: Report }) {
         )}
       </header>
 
+      {requested && (
+        <p className="flex flex-wrap items-center gap-2 border-t border-line bg-warn-bg px-5 py-3 text-sm text-warn sm:px-6">
+          <Clock className="size-4 shrink-0" />
+          <span className="font-semibold">{t("Чекає вашого погодження")}</span>
+          <span className="text-ink/80">
+            {t("надіслав {v0}", { v0: report.review?.requestedBy ?? "" })} · {waitingHours(report.review) < 1 ? t("щойно") : t("{v0} год тому", { v0: waitingHours(report.review) })}
+          </span>
+        </p>
+      )}
+      {isApproved(report.review) && (
+        <p className="flex flex-wrap items-center gap-2 border-t border-line bg-good-bg px-5 py-3 text-sm text-good sm:px-6">
+          <ShieldCheck className="size-4 shrink-0" />
+          <span className="font-semibold">{report.review?.outcome === "corrected" ? t("Погоджено з поправками") : t("Погоджено")}</span>
+          <span className="text-ink/80">
+            {report.review?.approvedBy} · {report.review?.approvedAt ? new Date(report.review.approvedAt).toLocaleDateString(localeOf()) : ""}
+          </span>
+        </p>
+      )}
+
       {!open && saved && (saved.comment || saved.lesson) && (
         <div className="grid gap-3 border-t border-line px-5 py-4 text-sm sm:px-6 md:grid-cols-2">
           {saved.comment && <p className="leading-relaxed text-ink/90">{saved.comment}</p>}
           {saved.lesson && (
             <p className="flex gap-2 leading-relaxed text-ink/90">
-              <GraduationCap className="mt-0.5 size-4 shrink-0 text-accent-text" />
+              <ListChecks className="mt-0.5 size-4 shrink-0 text-accent-text" />
               <span>
-                <span className="font-bold">{t("Урок для моделі")}{saved.useLesson ? "" : t(" (вимкнено)")}: </span>
+                <span className="font-bold">{t("Поправка для наступних оцінок")}{saved.useLesson ? "" : t(" (вимкнено)")}: </span>
                 {saved.lesson}
               </span>
             </p>
@@ -321,7 +346,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
           {canTeach ? (
             <div className="rounded-xl border border-line2 bg-paper p-4">
               <Field
-                label={t("Урок для моделі")}
+                label={t("Поправка для наступних оцінок")}
                 hint={t("Одне загальне правило, яке допоможе на інших лотах. Наприклад: «Якщо удар у низ задньої дверки з розривом металу, закладай ремонт порога».")}
               >
                 <textarea
@@ -347,7 +372,21 @@ export function ExpertReviewCard({ report }: { report: Report }) {
               </div>
             </div>
           ) : (
-            <p className="text-xs text-muted">{t("Уроки для моделі пишуть технічні спеціалісти СТО.")}</p>
+            <p className="text-xs text-muted">{t("Поправки для наступних оцінок пишуть технічні спеціалісти СТО.")}</p>
+          )}
+
+          {canTeach && !isApproved(report.review) && (
+            <Segmented
+              label={t("Погодження оцінки")}
+              value={decision}
+              onChange={setDecision}
+              className="max-w-xl"
+              options={[
+                { value: "approved", label: t("Погоджено") },
+                { value: "corrected", label: t("Погоджено з поправками") },
+                { value: "none", label: t("Поки не погоджую") },
+              ]}
+            />
           )}
 
           <div className="flex flex-wrap items-center gap-3">
@@ -373,7 +412,7 @@ export function ExpertReviewCard({ report }: { report: Report }) {
               {t("Скасувати")}
             </Button>
             <Button disabled={!canSave || saving || invalidRepairRange} onClick={save}>
-              <Check className="size-4" /> {t("Зберегти перевірку")}
+              <Check className="size-4" /> {canTeach && decision !== "none" && !isApproved(report.review) ? t("Зберегти й погодити") : t("Зберегти перевірку")}
             </Button>
           </div>
           {error && <p className="-mt-3 text-right text-sm font-semibold text-bad">{error}</p>}

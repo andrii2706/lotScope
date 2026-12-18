@@ -145,3 +145,40 @@ export function listEmail(opts: { lang: MailLang; subject: string; intro: string
   const list = items.length ? `<ul style="padding-left:18px;margin:12px 0 0">${items.map((i) => `<li style="margin:4px 0">${escape(i)}</li>`).join("")}</ul>` : "";
   return { subject, html: page(lang, `${escape(intro)}${list}`, button, link, escape(after)), text };
 }
+
+const REVIEW = {
+  uk: {
+    hello: (name: string) => (name ? `Вітаємо, ${name}!` : "Вітаємо!"),
+    line: (who: string, company: string, car: string) => `${who} з компанії «${company}» просить вас перевірити й погодити оцінку пошкоджень і ремонту: ${car}.`,
+    press: (d: number) => `Натисніть кнопку, щоб відкрити звіт з фото. Акаунт не потрібен. Посилання діє ${d} днів.`,
+    button: "Відкрити звіт",
+    copy: "Якщо кнопка не працює, скопіюйте посилання в браузер:",
+    ignore: "Якщо ви не чекали цього листа, просто проігноруйте його.",
+    subject: (car: string) => `Погодьте оцінку ремонту: ${car}`,
+  },
+  pl: {
+    hello: (name: string) => (name ? `Dzień dobry, ${name}!` : "Dzień dobry!"),
+    line: (who: string, company: string, car: string) => `${who} z firmy „${company}” prosi o sprawdzenie i zatwierdzenie wyceny uszkodzeń i naprawy: ${car}.`,
+    press: (d: number) => `Kliknij przycisk, aby otworzyć raport ze zdjęciami. Konto nie jest potrzebne. Link działa ${d} dni.`,
+    button: "Otwórz raport",
+    copy: "Jeśli przycisk nie działa, skopiuj link do przeglądarki:",
+    ignore: "Jeśli nie spodziewałeś się tej wiadomości, zignoruj ją.",
+    subject: (car: string) => `Zatwierdź wycenę naprawy: ${car}`,
+  },
+};
+
+export function reviewEmail(opts: { name: string; requester: string; companyName: string; car: string; link: string; days: number; lang?: MailLang }): Omit<Mail, "to"> {
+  const lang = opts.lang ?? "uk";
+  const m = REVIEW[lang];
+  const hello = m.hello(opts.name);
+  const line = m.line(opts.requester, opts.companyName, opts.car);
+  const text = [hello, "", line, m.press(opts.days), opts.link, "", m.ignore, "", footer(lang)].join("\n");
+  const html = page(
+    lang,
+    `${escape(hello)}<br><br>${escape(line)} ${escape(m.press(opts.days))}`,
+    m.button,
+    opts.link,
+    `${escape(m.copy)}<br><span style="word-break:break-all">${escape(opts.link)}</span><br><br>${escape(m.ignore)}`,
+  );
+  return { subject: m.subject(opts.car), html, text };
+}

@@ -15,7 +15,7 @@ export function shareUrl(token: string): string {
   return `${window.location.origin}/r/${token}`;
 }
 
-export function ShareReport({ report }: { report: Report }) {
+export function ShareReport({ report, locked = false, canOverride = false }: { report: Report; locked?: boolean; canOverride?: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -37,12 +37,22 @@ export function ShareReport({ report }: { report: Report }) {
   }, [open]);
 
   const create = async () => {
+    if (!share && locked) {
+      if (!canOverride) return;
+      const ok = await confirmDialog({
+        title: t("Оцінку ще не погоджено"),
+        message: t("У компанії ввімкнено обов'язкове погодження експертом. Віддати звіт клієнту без погодження? Це буде записано в журнал дій."),
+        confirmLabel: t("Віддати без погодження"),
+        tone: "danger",
+      });
+      if (!ok) return;
+    }
     setOpen(true);
     if (share) return;
     setBusy(true);
     setError("");
     try {
-      const res = await api<{ share: Share }>(`/api/reports/${report.id}/share`, { method: "POST", body: {} });
+      const res = await api<{ share: Share }>(`/api/reports/${report.id}/share`, { method: "POST", body: locked ? { override: true } : {} });
       updateReport(report.id, { share: res.share });
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Не вдалося створити посилання."));
@@ -76,7 +86,7 @@ export function ShareReport({ report }: { report: Report }) {
 
   return (
     <div ref={box} className="relative">
-      <Button variant="secondary" onClick={() => void create()} aria-expanded={open}>
+      <Button variant="secondary" onClick={() => void create()} aria-expanded={open} disabled={!share && locked && !canOverride} title={!share && locked && !canOverride ? t("Доступно після погодження експертом") : undefined}>
         <Link2 className="size-4" /> {t("Поділитися")}
         {share && share.views > 0 && (
           <span className="rounded-full bg-good-bg px-1.5 text-xs font-semibold text-good" title={t("Переглядів клієнтом")}>

@@ -4,6 +4,8 @@ import { cancelInvites, inviteByEmail, removeUser } from "@/lib/server/members";
 import { INVITABLE_BY_SUPERADMIN } from "@/lib/shared/roles";
 import { fail, readJson, text } from "@/lib/server/http";
 import { requireSuperadmin } from "@/lib/server/superadmin";
+import { ensureRefCode, refCodeTaken } from "@/lib/server/refCode";
+import { normalizeRefCode } from "@/lib/shared/refCode";
 import { route } from "@/lib/server/route";
 
 interface Ctx {
@@ -15,12 +17,13 @@ async function handleGET(_request: Request, { params }: Ctx) {
   if (admin instanceof Response) return admin;
   const { id } = await params;
   const company = (
-    await query<{ id: string; name: string; kind: string; created_at: Date }>(
-      "select id, name, kind, created_at from companies where id = $1",
+    await query<{ id: string; name: string; kind: string; created_at: Date; ref_code: string | null; powered_by: boolean }>(
+      "select id, name, kind, created_at, ref_code, powered_by from companies where id = $1",
       [id],
     )
   )[0];
   if (!company) return fail(404, "Компанію не знайдено.");
+  if (!company.ref_code) company.ref_code = await ensureRefCode(company.id, company.name);
   const members = await query<{ id: string; name: string; email: string; role: string; active: boolean; google: boolean; created_at: Date; team: string | null; analyses: string; reports: string; last_seen: Date | null }>(
     `select u.id, u.name, u.email, u.role, u.active, (u.google_sub is not null) as google, u.created_at,
             (select t.name from teams t where t.id = u.team_id) as team,
@@ -50,8 +53,8 @@ async function handlePOST(request: Request, { params }: Ctx) {
   const admin = await requireSuperadmin();
   if (admin instanceof Response) return admin;
   const { id } = await params;
-  const body = await readJson<{ action?: string; userId?: string; role?: string; email?: string }>(request);
-  const exists = (await query<{ name: string }>("select name from companies where id = $1", [id]))[0];
+  const body = await readJson<{ action?: string; userId?: string; role?: string; email?: string; value?: unknown; code?: unknown }>(request);
+  const exists = (await query<{ name: string; ref_code: string | null }>("select name, ref_code from companies where id = $1", [id]))[0];
   if (!exists) return fail(404, "Компанію не знайдено.");
   const userId = text(body?.userId, 40);
   const who = userId ? ((await query<{ email: string }>("select email from users where id = $1 and company_id = $2", [userId, id]))[0]?.email ?? userId) : "";
@@ -68,6 +71,21 @@ async function handlePOST(request: Request, { params }: Ctx) {
       await cancelInvites(id);
       await audit(admin, "invite_cancel", exists.name, "", id);
       return Response.json({ ok: true });
+    case "poweredBy": {
+      if (typeof body.value !== "boolean") return fail(400, "Невідома дія.");
+      await query("update companies set powered_by = $2 where id = $1", [id, body.value]);
+      await audit(admin, "company_badge", exists.name, body.value ? "увімкнено" : "вимкнено", id);
+      return Response.json({ ok: true });
+    }
+    case "refCode": {
+      const code = normalizeRefCode(body.code);
+      if (!code) return fail(400, "Код: від 3 до 32 латинських літер, цифр або дефісів, без дефіса на початку й у кінці.");
+      if (code === exists.ref_code) return Response.json({ ok: true, refCode: code });
+      if (await refCodeTaken(code, id)) return fail(409, "Цей код уже використовує інша компанія.");
+      await query("update companies set ref_code = $2 where id = $1", [id, code]);
+      await audit(admin, "company_ref", exists.name, `${exists.ref_code ?? ""} → ${code}`, id);
+      return Response.json({ ok: true, refCode: code });
+    }
     case "remove":
       if (await removeUser(id, userId, "")) await audit(admin, "user_delete", who, "", id);
       return Response.json({ ok: true });

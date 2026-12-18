@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { dbConfigured, dbMissing, query } from "./db.ts";
+import { ensureRefCode } from "./refCode.ts";
 
 export const SESSION_COOKIE = "ls_session";
 import { can, homeFor } from "../shared/roles.ts";
@@ -67,10 +68,12 @@ type UserRow = {
   suspended_reason: string;
   expires_at: Date;
   market: string | null;
+  ref_code: string | null;
+  powered_by: boolean;
 };
 
 const USER_COLUMNS = `u.id, u.email, u.name, u.role, u.company_id, c.name as company_name, u.team_id, t.name as team_name,
-            c.kind, c.suspended, c.suspended_reason, c.settings->>'market' as market`;
+            c.kind, c.suspended, c.suspended_reason, c.settings->>'market' as market, c.ref_code, c.powered_by`;
 
 function toCurrentUser(r: UserRow): CurrentUser {
   const isAdmin = isAdminEmail(r.email);
@@ -89,7 +92,13 @@ function toCurrentUser(r: UserRow): CurrentUser {
     suspendedReason: r.suspended_reason,
     sessionExpiresAt: r.expires_at.toISOString(),
     market: r.market === "pl" ? "pl" : "ua",
+    poweredBy: r.powered_by !== false,
+    refCode: r.ref_code ?? "",
   };
+}
+
+async function withRefCode(r: UserRow): Promise<UserRow> {
+  return r.ref_code ? r : { ...r, ref_code: await ensureRefCode(r.company_id, r.company_name) };
 }
 
 export async function currentUser(): Promise<CurrentUser | null> {
@@ -103,7 +112,7 @@ export async function currentUser(): Promise<CurrentUser | null> {
       where s.token_hash = $1 and s.expires_at > now() and s.created_at + make_interval(secs => $2) > now() and u.active`,
     [sha256(token), sessionHours() * 3600],
   );
-  return rows[0] ? toCurrentUser(rows[0]) : null;
+  return rows[0] ? toCurrentUser(await withRefCode(rows[0])) : null;
 }
 
 export async function userById(id: string): Promise<CurrentUser | null> {
@@ -113,7 +122,7 @@ export async function userById(id: string): Promise<CurrentUser | null> {
       where u.id = $1 and u.active`,
     [id],
   );
-  const user = rows[0] ? toCurrentUser(rows[0]) : null;
+  const user = rows[0] ? toCurrentUser(await withRefCode(rows[0])) : null;
   return user && !user.suspended ? user : null;
 }
 

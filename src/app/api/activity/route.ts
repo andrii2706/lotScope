@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/server/auth";
+import { REVIEW_STALE_HOURS } from "@/lib/shared/review";
 import { query } from "@/lib/server/db";
 import { text } from "@/lib/server/http";
 import { route } from "@/lib/server/route";
@@ -53,6 +54,7 @@ async function handleGET(request: Request) {
         prev: emptyMetrics(),
         overdue: 0,
         stale: 0,
+        unapproved: 0,
         openClients: 0,
         avgDaysToBuy: null,
       },
@@ -119,6 +121,18 @@ async function handleGET(request: Request) {
   for (const r of stale) {
     const m = stats.get(r.owner_id);
     if (m) m.stale = r.n;
+  }
+
+  const unapproved = await query<{ user_id: string; n: number }>(
+    `select user_id, count(*)::int as n from reports
+      where company_id = $1 and user_id = any($2) and body->'review'->>'status' = 'requested'
+        and (body->'review'->>'requestedAt')::timestamptz < now() - make_interval(hours => $3)
+      group by 1`,
+    [user.companyId, ids, REVIEW_STALE_HOURS],
+  );
+  for (const r of unapproved) {
+    const m = stats.get(r.user_id);
+    if (m) m.unapproved = r.n;
   }
 
   const byStatus = await query<{ owner_id: string; status: ClientStatus; n: number }>(

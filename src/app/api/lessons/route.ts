@@ -39,7 +39,7 @@ async function handlePOST(request: Request) {
   if (user instanceof Response) return user;
   const body = await readJson<Partial<Lesson>>(request);
   const rule = text(body?.rule, 600);
-  if (!rule) return fail(400, "Урок не може бути порожнім.");
+  if (!rule) return fail(400, "Поправка не може бути порожньою.");
   const tag = LESSON_TAGS.includes(text(body?.tag, 40)) ? text(body?.tag, 40) : LESSON_TAGS[LESSON_TAGS.length - 1];
   const reportId = text(body?.reportId, 40);
   const id = reportId ? `r-${user.companyId.slice(0, 6)}-${reportId}` : newId();

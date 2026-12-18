@@ -138,6 +138,7 @@ export interface Settings {
   accentColor: string;
   theme: ThemeChoice;
   expertName: string;
+  requireApproval: boolean;
 
   eurUsd: number;
   usdUah: number;
@@ -243,6 +244,26 @@ export interface Report {
   error?: string;
   share?: { token: string; views: number; viewedAt: string | null } | null;
   actualRepair?: ActualRepair | null;
+  review?: ReportReview | null;
+}
+
+export type ReviewOutcome = "approved" | "corrected";
+
+export interface ReportReview {
+  status: "requested" | "approved";
+  outcome: ReviewOutcome | null;
+  requestedAt: string;
+  requestedBy: string;
+  requestedById: string;
+  external: { email: string; name: string } | null;
+  approvedAt: string | null;
+  approvedBy: string;
+}
+
+export interface Approval {
+  by: string;
+  at: string;
+  outcome: ReviewOutcome;
 }
 
 export interface ActualRepair {
@@ -314,13 +335,30 @@ export type NumericSettingKey = {
   [K in keyof Settings]: Settings[K] extends number ? K : never;
 }[keyof Settings];
 
-export interface PublicReport {
+export interface PublicReview {
+  state: "open" | "done" | "expired";
   company: { name: string; contact: string; logo: string; accent: string; market: "ua" | "pl" };
+  requester: string;
+  name: string;
+  title: string;
+  lot: LotInput;
+  analysis: Pick<Analysis, "summary" | "verdict" | "conditionScore" | "impactZone" | "structuralRisk" | "structuralRiskNote" | "airbagAssessment" | "airbagNote" | "damagedParts" | "scenarios" | "repairMinUsd" | "repairMaxUsd" | "redFlags" | "missingViews">;
+  repair: { minUsd: number; maxUsd: number };
+  photos: string[];
+  currency: "USD" | "PLN";
+  rate: number;
+  expert: ExpertReview | null;
+  approval: Approval | null;
+}
+
+export interface PublicReport {
+  company: { name: string; contact: string; logo: string; accent: string; market: "ua" | "pl"; poweredBy: boolean; refCode: string };
   title: string;
   createdAt: string;
   lot: LotInput;
   analysis: Pick<Analysis, "summary" | "verdict" | "conditionScore" | "impactZone" | "structuralRisk" | "structuralRiskNote" | "airbagAssessment" | "airbagNote" | "damagedParts" | "scenarios" | "redFlags" | "positives" | "photoNotes" | "historyProvided" | "historySummary" | "historyFindings">;
   expert: { expert: string; verdict: Verdict | null; comment: string } | null;
+  approval: Approval | null;
   photos: string[];
   demo: boolean;
   cost: {

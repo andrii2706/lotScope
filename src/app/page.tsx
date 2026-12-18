@@ -697,7 +697,7 @@ export default function NewAnalysisPage() {
               </div>
             )}
             {activeLessons > 0 && (
-              <p className="mt-2.5 text-center text-xs text-muted">{t("Модель врахує уроків експерта СТО:")} {activeLessons}</p>
+              <p className="mt-2.5 text-center text-xs text-muted">{t("Буде враховано поправок експерта:")} {activeLessons}</p>
             )}
           </div>
 

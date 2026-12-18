@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accentColor: "#2b59ff",
   theme: "system",
   expertName: "",
+  requireApproval: false,
 
   eurUsd: 1.16,
   usdUah: 42,
