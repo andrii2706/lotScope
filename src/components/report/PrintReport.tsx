@@ -4,6 +4,8 @@ import { ScoreRing } from "@/components/report/ScoreRing";
 import { DecisionCard } from "@/components/report/DecisionCard";
 import { SimilarPrint } from "@/components/report/SimilarCases";
 import type { SimilarData } from "@/types/similar";
+import { ShopsPrint, hasPrintShops } from "@/components/report/RecommendedShops";
+import type { ReportShopsData } from "@/types/shops";
 import type { WhyContext } from "@/lib/shared/costWhy";
 import { money, moneyRange, usd } from "@/lib/shared/calc";
 import { partRange } from "@/lib/shared/partsPricing";
@@ -38,6 +40,7 @@ export function PrintReport({
   poweredBy,
   locked,
   similar,
+  shops,
 }: {
   report: Report;
   settings: Settings;
@@ -49,6 +52,7 @@ export function PrintReport({
   poweredBy?: string | null;
   locked?: boolean;
   similar?: SimilarData | null;
+  shops?: ReportShopsData | null;
 }) {
   const { lot, analysis } = report;
   const verdict = VERDICT[analysis.verdict] ?? VERDICT.caution;
@@ -312,6 +316,12 @@ export function PrintReport({
       {!client && similar?.summary && (
         <Block title={t("Ваші схожі випадки")}>
           <SimilarPrint data={similar} money={cost} repair={{ min: report.overrides.repairMinUsd ?? analysis.repairMinUsd, max: report.overrides.repairMaxUsd ?? analysis.repairMaxUsd }} />
+        </Block>
+      )}
+
+      {shops && hasPrintShops(shops) && (
+        <Block title={client ? t("Рекомендований СТО") : t("Рекомендовані СТО")}>
+          <ShopsPrint data={shops} money={cost} client={Boolean(client)} />
         </Block>
       )}
 

@@ -306,6 +306,39 @@ create table if not exists review_links (
 );
 create index if not exists review_links_report on review_links(report_id);
 
+create table if not exists repair_shops (
+  id text primary key,
+  company_id text not null references companies(id) on delete cascade,
+  name text not null,
+  city text not null default '',
+  phone text not null default '',
+  contact text not null default '',
+  email text not null default '',
+  specs text[] not null default '{}',
+  rate numeric(10, 2),
+  price_level text not null default 'mid' check (price_level in ('low', 'mid', 'high')),
+  rating smallint not null default 0 check (rating between 0 and 5),
+  note text not null default '',
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists repair_shops_company on repair_shops(company_id);
+
+create table if not exists shop_requests (
+  id text primary key,
+  company_id text not null references companies(id) on delete cascade,
+  report_id text not null references reports(id) on delete cascade,
+  shop_id text references repair_shops(id) on delete set null,
+  shop jsonb not null default '{}'::jsonb,
+  token_hash text not null unique,
+  created_by text references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  quote jsonb
+);
+create unique index if not exists shop_requests_report_shop on shop_requests(report_id, shop_id) where shop_id is not null;
+create index if not exists shop_requests_report on shop_requests(report_id);
+
 alter table clients add column if not exists portal_token text;
 alter table clients add column if not exists portal_views integer not null default 0;
 alter table clients add column if not exists portal_viewed_at timestamptz;

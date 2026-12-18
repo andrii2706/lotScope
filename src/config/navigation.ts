@@ -34,7 +34,7 @@ export const EXTRA_CRUMBS: Record<string, string> = L({
   "/me": "Мій профіль",
 });
 
-export const PUBLIC_PATHS = ["/r", "/review", "/c", "/g"];
+export const PUBLIC_PATHS = ["/r", "/review", "/c", "/g", "/s"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
